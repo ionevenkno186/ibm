@@ -1134,3 +1134,113 @@ with tab_vip_scan:
             st.warning("run the scan first!")
         else:
             send_discord(parlay_webhook, vip_scan_preview, label="parlay")
+
+
+# ================= NAPI 5 VALUE (THE ODDS API + EV) =================
+with tab_value:
+    st.subheader("💎 Valódi oddsok & Napi 5 legjobb VALUE tipp")
+    st.caption("Lekéri a The Odds API-ról a legjobb elérhető oddsokat, kivonja az irodai árrést (fair esély), és kilistázza a legjobb 5 tippet.")
+
+    odds_api_key = get_secret("ODDS_API_KEY", "")
+    if not odds_api_key:
+        st.error("Nincs megadva az ODDS_API_KEY a Streamlit Secrets-ben!")
+    else:
+        val_leagues = st.multiselect(
+            "Ligák szkennelése:",
+            list(ODDS_SPORT_MAP.keys()),
+            default=["Premier League", "La Liga", "NBA"],
+            key="val_leagues"
+        )
+        st.info("Tipp: Ha hiányzik egy kulcsjátékos vagy kezdő irányító, a lentebbi korrekcióval módosítsd a tipp előtt.")
+
+        if st.button("🔎 SCAN REAL ODDS & TOP 5", type="primary", use_container_width=True):
+            found = []
+            for league in val_leagues:
+                sport_key = ODDS_SPORT_MAP[league]
+                events = fetch_real_odds(odds_api_key, sport_key)
+                for ev in events[:12]:
+                    home = ev.get("home_team", "Home")
+                    away = ev.get("away_team", "Away")
+                    match_label = f"{home} vs {away}"
+                    odds_map = best_bookie_odds(ev, "h2h")
+                    if len(odds_map) < 2:
+                        continue
+
+                    names = list(odds_map.keys())
+                    prices = [odds_map[n] for n in names]
+                    fair_probs = remove_vig(prices)
+                    if not fair_probs:
+                        continue
+
+                    # Legstabilabb + legjobb odds kombináció (fair esély 55-82% között)
+                    for name, price, fair_p in zip(names, prices, fair_probs):
+                        if 1.25 <= price <= 2.40:
+                            # Ha az iroda árrése alatt vagy felett van a legjobb bukméker ára:
+                            ev_pct = calc_ev(fair_p, price)
+                            score = fair_p + ev_pct * 2.0
+                            found.append({
+                                "league": league,
+                                "match": match_label,
+                                "pick": f"{name} WIN",
+                                "prob": fair_p,
+                                "odds": price,
+                                "ev": ev_pct,
+                                "score": score,
+                            })
+
+            found.sort(key=lambda x: x["score"], reverse=True)
+            st.session_state["top5_value"] = found[:5]
+
+        top5 = st.session_state.get("top5_value", [])
+        if top5:
+            st.write("### Mai TOP 5 jelölt:")
+            for i, p in enumerate(top5):
+                c1, c2 = st.columns([4, 1])
+                c1.markdown(
+                    f"**{i+1}. [{p['league']}] {p['match']}** → `{p['pick']}` | "
+                    f"Fair esély: **{p['prob']:.1f}%** | Legjobb odds: **{p['odds']:.2f}** | "
+                    f"EV: **{p['ev']:+.1f}%**"
+                )
+                if c2.button("💾 Naplóba", key=f"log_val_{i}", use_container_width=True):
+                    log_pick(p["league"], p["match"], p["pick"], p["prob"], p["odds"], p["ev"])
+                    st.success("Elmentve a tippnaplóba + frissült a stats.json!")
+
+
+# ================= TIPPNAPLÓ / W-L / BRIER =================
+with tab_log:
+    st.subheader("📒 Tippnapló, W/L jelző & Kalibráció")
+    rows = load_log()
+
+    if not rows:
+        st.caption("Még nincs elmentett tipp. Menj a NAPI 5 VALUE fülre és ments el párat!")
+    else:
+        stats = export_stats_json()
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("W / L", f"{stats['wins']} / {stats['losses']}")
+        m2.metric("Pending", stats["pending"])
+        m3.metric("Winrate", f"{stats['winrate']:.1f}%")
+        m4.metric("ROI", f"{stats['roi']:+.1f}%")
+
+        # Brier-score a lezárt tippekre
+        settled_probs = [float(r["my_prob"]) for r in rows if r["status"] in ("W", "L")]
+        settled_out = [1 if r["status"] == "W" else 0 for r in rows if r["status"] in ("W", "L")]
+        if settled_probs:
+            bs = brier_score(settled_probs, settled_out)
+            st.info(f"**Brier-score:** `{bs:.4f}` *(0.25 = random, 0.20 alatt már nagyon jó)*")
+
+        st.markdown("---")
+        for idx, r in enumerate(rows):
+            col_a, col_b, col_c, col_d = st.columns([4, 1, 1, 1])
+            col_a.write(
+                f"`{r['date']}` | **{r['match']}** — {r['pick']} @ **{r['odds']}** "
+                f"({r['my_prob']}%) | Státusz: **{r['status']}**"
+            )
+            if col_b.button("W", key=f"w_{idx}"):
+                update_pick_status(idx, "W")
+                st.rerun()
+            if col_c.button("L", key=f"l_{idx}"):
+                update_pick_status(idx, "L")
+                st.rerun()
+            if col_d.button("⏳", key=f"p_{idx}"):
+                update_pick_status(idx, "PENDING")
+                st.rerun()
