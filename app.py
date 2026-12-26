@@ -4,8 +4,7 @@ import numpy as np
 import requests
 import itertools
 
-APP_NAME = " $$ I☆B☆M $$  " 
-BRAND_HEADER = "------ $ $ $InternetBettingMoney$ $ $ ------"
+APP_NAME = " $$ I☆B☆M $$  " BRAND_HEADER = "------ $ $ $InternetBettingMoney$ $ $ ------"
 BRAND_FOOTER = "-----------------------------------------------."
 
 DEFAULT_NFL_WEBHOOK = "https://discord.com/api/webhooks/1586180481077219462/9oqHxmcJaDLgULEjgspJI_A6OPXztxC0ynfU7K58M-ROgNyt-JjuufsLIrhO-GeI8qms"
@@ -581,7 +580,7 @@ with tab_foci:
             f"{BRAND_HEADER}\n"
             f":fire: PLAYER SPECIAL | {ps_match} :fire:\n"
             f":soccer: {ps_player} - {ps_market}\n"
-            f" $$$ Becsült esély: {prob:.1f}% | $$$ Becsült odds: ~~~ {est_odds:.2f} ~~~\n"
+            f" $$$ Becsült esély: {prob:.1f}\% \vert{} $$$ Becsült odds: ~~~ {est_odds:.2f} ~~~\n"
             f" {confidence_tag(prob)}\n"
             f"{BRAND_FOOTER}"
         )
