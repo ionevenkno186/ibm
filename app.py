@@ -581,7 +581,7 @@ with tab_foci:
             f"{BRAND_HEADER}\n"
             f":fire: PLAYER SPECIAL | {ps_match} :fire:\n"
             f":soccer: {ps_player} - {ps_market}\n"
-            f" $$$ Becsült esély: {prob:.1f}\% \vert{} $$$ Becsült odds: ~~~ {est_odds:.2f} ~~~\n"
+            f" $$$ Becsült esély: {prob:.1f}% | $$$ Becsült odds: ~~~ {est_odds:.2f} ~~~\n"
             f" {confidence_tag(prob)}\n"
             f"{BRAND_FOOTER}"
         )
