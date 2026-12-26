@@ -146,9 +146,21 @@ def get_secret(key, fallback=""):
 APP_PASSWORD = get_secret("APP_PASSWORD", "Lofasz123")
 
 if not st.session_state.authenticated:
-    st.markdown("### login fn :D $$x3") st.caption("$$$$$$$$$$$$$$$$$$$$$$$") col_l1, _ = st.columns([1, 2]) with col_l1: pwd_input = st.text_input("Jelszó", type="password", placeholder="password...") if st.button("login", type="primary", use_container_width=True): if pwd_input == APP_PASSWORD: st.session_state.authenticated = True st.rerun() else: st.error("wrong pw dummys :\vert{}!") st.stop()  st.caption(f"{APP_NAME.strip()} $ $ $ibm$ $ $")
+    if not st.session_state.authenticated:
+    st.markdown("### login fn :D $$x3")
+    st.caption("$$$$$$$$$$$$$$$$$$$$$$$")
+    col_l1, _ = st.columns([1, 2])
+    with col_l1:
+        pwd_input = st.text_input("Jelszó", type="password", placeholder="password...")
+        if st.button("login", type="primary", use_container_width=True):
+            if pwd_input == APP_PASSWORD:
+                st.session_state.authenticated = True
+                st.rerun()
+            else:
+                st.error("wrong pw dummys :|!")
+    st.stop()
 
-# Session state inicializálása
+st.caption(f"{APP_NAME.strip()} $ $ $ ibm $ $ $")
 for key in [
     "foci_result", "nba_result", "nfl_result",
     "parlay_result", "player_special_result", "vip_scanner_result"
