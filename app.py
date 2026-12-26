@@ -245,6 +245,7 @@ def fetch_espn_scoreboard(sport_path):
                 "home_rec": (hw, hl),
                 "away_rec": (aw, al),
                 "status": ev.get("status", {}).get("type", {}).get("shortDetail", ""),
+                "state": ev.get("status", {}).get("type", {}).get("state", ""),
                 "sport": "nba" if "nba" in sport_path else ("nfl" if "nfl" in sport_path else "soccer"),
             })
         return matches
@@ -330,7 +331,70 @@ def format_free_msg(sport_emoji, match_name, mode_txt, tip_name, prob, odds):
     )
 
 
+@st.cache_data(ttl=600)
+def global_parlays(exclude, low=2.0, high=2.2, count=3):
+    """Max 3 db 2-3 lábas parlay a még el nem kezdődött meccsekből, meccs nem ismétlődik."""
+    rng = np.random.default_rng(0)  # fix mag: küldés előtt ne változzon a szelvény
+    pool = []
+    for path in ["soccer/eng.1", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1",
+                 "soccer/uefa.champions", "basketball/nba", "football/nfl"]:
+        for m in fetch_espn_scoreboard(path):
+            if m["state"] != "pre" or m["label"] == exclude:
+                continue
+            (hw, hl), (aw, al) = m["home_rec"], m["away_rec"]
+            d = (hw + 2) / (hw + hl + 4) - (aw + 2) / (aw + al + 4)
+            if m["sport"] == "soccer":
+                sh = rng.poisson(max(1.4 + d * 1.4, 0.45), 60_000)
+                sa = rng.poisson(max(1.05 - d * 1.4, 0.35), 60_000)
+                cands = [("home or tie (1X)", sh >= sa), ("away or tie (X2)", sh <= sa),
+                         ("home win (1)", sh > sa), ("goals over 1.5", sh + sa > 1.5),
+                         ("goals under 3.5", sh + sa < 3.5)]
+                emoji = ":soccer:"
+            else:
+                nfl = m["sport"] == "nfl"
+                diff = rng.normal(d * (20.0 if nfl else 28.0) + 2.5, 13.5 if nfl else 11.5, 60_000)
+                cands = [(f"{m['home']} win", diff > 0), (f"{m['away']} win", diff < 0)]
+                emoji = ":football:" if nfl else ":basketball:"
+            for tip, hits in cands:
+                p = float(np.mean(hits))
+                if 0.55 <= p <= 0.85:
+                    pool.append((p, m["label"], tip, emoji))
+    pool = sorted(pool, reverse=True)[:60]
+    combos = []
+    for n in (2, 3):
+        for c in itertools.combinations(pool, n):
+            prob = float(np.prod([x[0] for x in c]))
+            if len({x[1] for x in c}) == n and low <= 1 / prob <= high:
+                combos.append((prob, c))
+    chosen, used = [], set()
+    for prob, c in sorted(combos, reverse=True):
+        matches = {x[1] for x in c}
+        if not matches & used:
+            chosen.append((prob, c))
+            used |= matches
+        if len(chosen) == count:
+            break
+    return chosen
+
+
+def format_top_msg(sport_emoji, match_name, mode_txt, tips, sim_n):
+    mode_str = f" ({mode_txt})" if mode_txt else ""
+    name, prob = tips[0]
+    lines = [
+        BRAND_HEADER,
+        f"{sport_emoji} TOP VIP | {match_name}{mode_str} | {sim_n:,} szim. {sport_emoji}",
+        f"{name} | {prob:.1f}% | ~~~ {100.0 / max(prob, 1.0):.2f} odds ~~~ | {confidence_tag(prob)}",
+    ]
+    for n, (p, legs) in enumerate(global_parlays(match_name), 1):
+        lines.append(f"\n:fire: PARLAY {n} | össz odds {1 / p:.2f} | esély {p * 100:.1f}%")
+        lines += [f"{e} {m} -> {tip} (~{1 / q:.2f})" for q, m, tip, e in legs]
+    lines.append(BRAND_FOOTER)
+    return "\n".join(lines)
+
+
 def format_vip_msg(sport_emoji, match_name, mode_txt, tips, sim_n, style="Top 5 Safe"):
+    if style == "TOP (1 tipp + parlay)":
+        return format_top_msg(sport_emoji, match_name, mode_txt, tips, sim_n)
     mode_str = f" ({mode_txt})" if mode_txt else ""
     if style == "Value / High Odds":
         chosen = [t for t in tips if (100.0 / max(t[1], 1.0)) >= 1.55]
@@ -372,6 +436,14 @@ def read_log():
 def parse_post(msg):
     """(meccs, tipp, odds) hármasok a Discord üzenetből."""
     lines = msg.splitlines()
+    if ":fire: PARLAY 1 |" in msg:
+        head, *blocks = msg.split(":fire: PARLAY ")
+        out = parse_post(head)
+        for block in blocks:
+            legs = re.findall(r"^:\w+: (.+?) -> (.+) \(~([\d.]+)\)$", block, re.M)
+            total = float(re.search(r"odds ([\d.]+)", block)[1])
+            out.append((" && ".join(x[0] for x in legs), " && ".join(x[1] for x in legs), total))
+        return out
     legs = []
     for line in lines:
         m = re.match(r":\w+: (.+?) :\w+: \| :dart: (.+) \(~([\d.]+)\) :dart:", line)
@@ -675,7 +747,7 @@ with tab_foci:
 
             vip_style_foci = st.selectbox(
                 "vip post style (foci):",
-                ["Top 5 Safe", "Mixed (All-in-One)", "Value / High Odds", "Full List (All Tips)"],
+                ["TOP (1 tipp + parlay)", "Top 5 Safe", "Mixed (All-in-One)", "Value / High Odds", "Full List (All Tips)"],
                 key="vip_style_foci"
             )
             vip_msg_foci = format_vip_msg(":soccer:", res["match_name"], res["mode_txt"], res["tips"], res["sim_count"], style=vip_style_foci)
@@ -891,7 +963,7 @@ with tab_nba:
 
         vip_style_nba = st.selectbox(
             "vip post style (NBA):",
-            ["Top 5 Safe", "Mixed (All-in-One)", "Value / High Odds", "Full List (All Tips)"],
+            ["TOP (1 tipp + parlay)", "Top 5 Safe", "Mixed (All-in-One)", "Value / High Odds", "Full List (All Tips)"],
             key="vip_style_nba"
         )
         st.session_state["nba_vip_prev"] = format_vip_msg(":basketball:", res["match_name"], "", res["tips"], res["sim_count"], style=vip_style_nba)
@@ -1017,7 +1089,7 @@ with tab_nfl:
 
         vip_style_nfl = st.selectbox(
             "vip post style (NFL):",
-            ["Top 5 Safe", "Mixed (All-in-One)", "Value / High Odds", "Full List (All Tips)"],
+            ["TOP (1 tipp + parlay)", "Top 5 Safe", "Mixed (All-in-One)", "Value / High Odds", "Full List (All Tips)"],
             key="vip_style_nfl"
         )
         st.session_state["nfl_vip_prev"] = format_vip_msg(":football:", res["match_name"], "", res["tips"], res["sim_count"], style=vip_style_nfl)
