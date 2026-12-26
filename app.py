@@ -532,28 +532,85 @@ with tab_foci:
             home_goals_now = c_g1.number_input("home goals now:", 0, 15, home_goals_now)
             away_goals_now = c_g2.number_input("away goals now", 0, 15, away_goals_now)
 
-        # 5. HIÁNYZÓK, PIHENŐNAPOK
+# 5. HIÁNYZÓK, PIHENŐNAPOK (részletes magyarázatokkal)
         with st.expander("⚙️ Kontextus: Hiányzók, Pihenőnapok, Játékvezető"):
-            ref_mult = st.slider("Referee strictness", 0.7, 1.5, 1.0, 0.05)
-            h_inj = st.slider("Hazai hiányzók hatása (%)", -40, 20, 0, 5, help="Negatív = kulcsember sérült")
-            a_inj = st.slider("Vendég hiányzók hatása (%)", -40, 20, 0, 5)
-            h_rest = st.number_input("Hazai pihenőnapok", 1, 14, 7)
-            a_rest = st.number_input("Vendég pihenőnapok", 1, 14, 7)
-            # 3 napnál kevesebb pihenő = fáradtsági szorzó
+            st.caption(
+                "Ezek a csúszkák közvetlenül módosítják a szimuláció gól- és lapátlagait. "
+                "Hagyd alapértéken, ha nincs különösebb hír a meccsről."
+            )
+            ref_mult = st.slider(
+                "Játékvezető szigorúsága (sárga lap szorzó)",
+                0.7, 1.5, 1.0, 0.05,
+                help=(
+                    "Csak a sárga lapok várható számára hat.\n"
+                    "• 0.70–0.85: Engedékeny bíró (kevés lap)\n"
+                    "• 1.00: Átlagos bíró\n"
+                    "• 1.15–1.50: Szigorú bíró (sokat osztogat)"
+                )
+            )
+            h_inj = st.slider(
+                "Hazai hiányzók / forma hatása (%)",
+                -40, 20, 0, 5,
+                help=(
+                    "A hazai csapat várható góljait (xG/lambda) módosítja.\n"
+                    "• -10% – -15%: 1 fontos kezdő hiányzik\n"
+                    "• -20% – -30%: Fő gólvágó / kulcsember sérült\n"
+                    "• 0%: Teljes keret, normál forma\n"
+                    "• +5% – +15%: Extra erős forma / visszatérő sztár"
+                )
+            )
+            a_inj = st.slider(
+                "Vendég hiányzók / forma hatása (%)",
+                -40, 20, 0, 5,
+                help=(
+                    "A vendég csapat várható góljait (xG/lambda) módosítja.\n"
+                    "• -10% – -15%: 1 fontos kezdő hiányzik\n"
+                    "• -20% – -30%: Fő gólvágó / kulcsember sérült\n"
+                    "• 0%: Teljes keret, normál forma\n"
+                    "• +5% – +15%: Extra erős forma / visszatérő sztár"
+                )
+            )
+            c_r1, c_r2 = st.columns(2)
+            h_rest = c_r1.number_input(
+                "Hazai pihenőnapok",
+                1, 14, 7,
+                help="≤ 3 nap: fáradtság (-8% várható gól) | 4–6 nap: normál (0%) | ≥ 7 nap: friss (+3%)"
+            )
+            a_rest = c_r2.number_input(
+                "Vendég pihenőnapok",
+                1, 14, 7,
+                help="≤ 3 nap: fáradtság (-8% várható gól) | 4–6 nap: normál (0%) | ≥ 7 nap: friss (+3%)"
+            )
             h_rest_mult = 0.92 if h_rest <= 3 else (1.03 if h_rest >= 7 else 1.0)
             a_rest_mult = 0.92 if a_rest <= 3 else (1.03 if a_rest >= 7 else 1.0)
+            st.caption(
+                f"Aktív hatás — Hazai gól szorzó: `{(1.0 + h_inj/100.0)*h_rest_mult:.2f}x` | "
+                f"Vendég gól szorzó: `{(1.0 + a_inj/100.0)*a_rest_mult:.2f}x`"
+            )
 
-        # Manuális odds felülírás (ha nincs API kulcs)
+        # Automatikus odds lekérés + No-Vig kijelzés
         real_odds = None
         if auto_match and odds_data:
             real_odds = find_odds_for_match(odds_data, auto_match["home"], auto_match["away"])
-        with st.expander("💰 Irodai Oddsok (Value számításhoz)"):
+        with st.expander("💰 Irodai Oddsok (Automatikus lekérés & Value)"):
+            if not odds_api_key:
+                st.warning("Nincs megadva **The Odds API Key** a bal oldali menüben – jelenleg alapértelmezett oddsok látszanak.")
+            elif real_odds:
+                st.success("✅ Élő piaci átlagoddsok automatikusan betöltve a The Odds API-ról!")
+            else:
+                st.info("Nem találtam pontos egyezést az API-ban ehhez a meccshez, kézzel is átírhatod alább.")
+
             oc1, oc2, oc3 = st.columns(3)
             o_1 = oc1.number_input("Hazai (1)", 1.01, 50.0, float(real_odds["home"]) if real_odds else 2.10, 0.05)
             o_x = oc2.number_input("Döntetlen (X)", 1.01, 50.0, float(real_odds.get("draw", 3.40)) if real_odds else 3.40, 0.05)
             o_2 = oc3.number_input("Vendég (2)", 1.01, 50.0, float(real_odds["away"]) if real_odds else 3.50, 0.05)
+
             fair_probs = remove_vig([o_1, o_x, o_2])
-            st.caption(f"No-Vig piaci esélyek: **1:** `{fair_probs[0]*100:.1f}%` | **X:** `{fair_probs[1]*100:.1f}%` | **2:** `{fair_probs[2]*100:.1f}%`")
+            vig_pct = (1.0/o_1 + 1.0/o_x + 1.0/o_2 - 1.0) * 100.0
+            st.caption(
+                f"**Valós piaci esély (irodai haszon / {vig_pct:.1f}% vig nélkül):**  \n"
+                f"1: `{fair_probs[0]*100:.1f}%` | X: `{fair_probs[1]*100:.1f}%` | 2: `{fair_probs[2]*100:.1f}%`"
+            )
 
     with col2:
         st.subheader("2. simulator, VALUE & preview")
