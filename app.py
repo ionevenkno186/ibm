@@ -138,20 +138,20 @@ def get_secret(key, fallback=""):
 APP_PASSWORD = get_secret("APP_PASSWORD", "Lofasz123")
 
 if not st.session_state.authenticated:
-    st.markdown("### 🔒 Belépés szükséges")
-    st.caption("A visszaélések elkerülése érdekében add meg a jelszót.")
+    st.markdown("### login fn :D $$x3")
+    st.caption("$$$$$$$$$$$$$$$$$$$$$$$")
     col_l1, _ = st.columns([1, 2])
     with col_l1:
-        pwd_input = st.text_input("Jelszó", type="password", placeholder="Írd be a jelszót...")
-        if st.button("🔓 Belépés", type="primary", use_container_width=True):
+        pwd_input = st.text_input("Jelszó", type="password", placeholder="password...")
+        if st.button("login", type="primary", use_container_width=True):
             if pwd_input == APP_PASSWORD:
                 st.session_state.authenticated = True
                 st.rerun()
             else:
-                st.error("❌ Hibás jelszó!")
+                st.error("wrong pw dummys :|!")
     st.stop()
 
-st.caption(f"{APP_NAME.strip()} | 1 000 000 Monte Carlo-szimuláció | Auto Research | Free & VIP Discord Bot")
+st.caption(f"{APP_NAME.strip()} $ $ $ ibm $ $ $")
 
 # Session state inicializálása
 for key in ["foci_result", "nba_result", "parlay_result"]:
@@ -160,25 +160,23 @@ for key in ["foci_result", "nba_result", "parlay_result"]:
 
 # Oldalsáv - Külön VIP & Free Discord Webhook
 with st.sidebar:
-    st.header("⚙️ Beállítások & Discord")
+    st.header("settings")
     vip_webhook = st.text_input(
-        "💰 VIP-BETS Webhook URL",
+        "VIP-BETS Webhook URL",
         value=get_secret("VIP_WEBHOOK", DEFAULT_VIP_WEBHOOK),
         type="password",
-        help="#vip-bets csatorna -> Fogaskerék -> Integrációk -> Webhookok"
     )
     free_webhook = st.text_input(
-        "💵 FREE-BETS Webhook URL",
+        "FREE-BETS Webhook URL",
         value=get_secret("FREE_WEBHOOK", DEFAULT_FREE_WEBHOOK),
         type="password",
-        help="#free-bets csatorna -> Fogaskerék -> Integrációk -> Webhookok"
     )
     sim_count = st.select_slider(
-        "Szimulációk száma",
+        "simulation count",
         options=[100_000, 500_000, 1_000_000],
         value=1_000_000
     )
-    if st.button("🚪 Kijelentkezés", use_container_width=True):
+    if st.button("logout", use_container_width=True):
         st.session_state.authenticated = False
         st.rerun()
 
@@ -253,17 +251,17 @@ def parse_eredmenyek(text):
                     continue
         return None
 
-    if res := get_pair("Várható gólok (xG)", is_float=True):
+    if res := get_pair("expected goals (xG)", is_float=True):
         stats["home_xg"], stats["away_xg"] = res
-    if res := get_pair("Szögletek"):
+    if res := get_pair("corners"):
         stats["home_corners"], stats["away_corners"] = res
-    if res := get_pair("Sárga lapok"):
+    if res := get_pair("yellows"):
         stats["home_yellow"], stats["away_yellow"] = res
-    if res := get_pair("Szabálytalanságok"):
+    if res := get_pair("fouls"):
         stats["home_fouls"], stats["away_fouls"] = res
-    if res := get_pair("Tizenhatoson belüli lövések"):
+    if res := get_pair("shots inside 16"):
         stats["home_shots_box"], stats["away_shots_box"] = res
-    if res := get_pair("Labdabirtoklás"):
+    if res := get_pair("possession"):
         stats["home_poss"], stats["away_poss"] = res
 
     return stats
@@ -291,7 +289,7 @@ def format_free_msg(sport_emoji, match_name, mode_txt, tip_name, prob, odds):
         f"{BRAND_HEADER}\n"
         f"{sport_emoji} {match_name} ({mode_txt}) {sport_emoji}\n"
         f":dart: Tipp: {tip_name} :dart:\n"
-        f":bar_chart: Becsült esély: {prob:.1f}% | ~ Becsült odds: {odds:.2f} :bar_chart:\n"
+        f" $$$ Becsült esély: {prob:.1f}% | $$$ Becsült odds: {odds:.2f}\n"
         f"{BRAND_FOOTER}"
     )
 
@@ -303,7 +301,7 @@ def format_vip_msg(sport_emoji, match_name, mode_txt, tips, sim_n):
     ]
     for name, prob in tips[:5]:
         odds = 100.0 / max(prob, 1.0)
-        lines.append(f":dart: {name} | {prob:.1f}% | ~ {odds:.2f} odds :bar_chart:")
+        lines.append(f"{name} | {prob:.1f}% | ~~~ {odds:.2f} odds ~~~")
     lines.append(BRAND_FOOTER)
     return "\n".join(lines)
 
@@ -315,17 +313,17 @@ def send_discord(webhook_url, message, label=""):
     try:
         r = requests.post(webhook_url, json={"content": message}, timeout=10)
         if r.status_code in [200, 204]:
-            st.success(f"✅ Sikeresen elküldve a(z) {label} csatornára!")
+            st.success(f"sucessfully sent to the {label} channel(s)!")
         else:
-            st.error(f"Hiba a küldésnél: {r.status_code} – {r.text}")
+            st.error(f"error sending: {r.status_code} – {r.text}")
     except Exception as e:
-        st.error(f"Hálózati hiba a Discord küldésnél: {e}")
+        st.error(f"network error while sending discord rqeuest: {e}")
 
 
 tab_foci, tab_nba, tab_parlay = st.tabs([
-    "⚽ Futball (Auto & Élő)",
-    "🏀 NBA (Auto & Legfixebb)",
-    "🎲 Parlay Kereső"
+    "⚽ ball' ⚽",
+    "🏀 nigga ball:D 🏀",
+    "🎲 parlay finder ? i guess :c dont do ts bruuuh 🤦‍♂️🤦‍♂️"
 ])
 
 # ================= FUTBALL FÜL =================
@@ -333,7 +331,7 @@ with tab_foci:
     col1, col2 = st.columns([1, 1])
 
     with col1:
-        st.subheader("1. Automatikus Research vagy Élő mód")
+        st.subheader("1. auto research or live mode")
         league_map = {
             "Premier League": "soccer/eng.1",
             "La Liga": "soccer/esp.1",
@@ -341,23 +339,23 @@ with tab_foci:
             "Serie A": "soccer/ita.1",
             "Bajnokok Ligája": "soccer/uefa.champions",
         }
-        selected_league = st.selectbox("Bajnokság (Auto Research)", list(league_map.keys()))
+        selected_league = st.selectbox("championship", list(league_map.keys()))
         soccer_matches = fetch_espn_scoreboard(league_map[selected_league])
 
         auto_match = None
         if soccer_matches:
             options = [m["label"] + f" ({m['status']})" for m in soccer_matches]
-            chosen_idx = st.selectbox("Válassz meccset a listából:", range(len(options)), format_func=lambda i: options[i])
+            chosen_idx = st.selectbox("choose a match from the list:", range(len(options)), format_func=lambda i: options[i])
             auto_match = soccer_matches[chosen_idx]
             st.info(
-                f"**{auto_match['home']}** mérleg: `{auto_match['home_rec'][0]}-{auto_match['home_rec'][1]}` | "
-                f"**{auto_match['away']}** mérleg: `{auto_match['away_rec'][0]}-{auto_match['away_rec'][1]}`"
+                f"**{auto_match['home']}** w-l: `{auto_match['home_rec'][0]}-{auto_match['home_rec'][1]}` | "
+                f"**{auto_match['away']}** w-l: `{auto_match['away_rec'][0]}-{auto_match['away_rec'][1]}`"
             )
         else:
-            st.caption("Jelenleg nincs aktív meccs ebben a ligában a napi listán, használhatod kézzel is alább.")
+            st.caption("no active match in this league today, use it manually.")
 
-        match_name = st.text_input("Meccs neve", value=auto_match["label"] if auto_match else "Hazai vs Vendég")
-        live_mode = st.toggle("Élő mód (Eredmenyek.com stat beillesztése)")
+        match_name = st.text_input("match name", value=auto_match["label"] if auto_match else "home vs away")
+        live_mode = st.toggle("live mode (Eredmenyek.com copy paste)")
 
         minute = 0
         raw_paste = ""
@@ -366,26 +364,26 @@ with tab_foci:
         away_goals_now = auto_match["away_score"] if auto_match else 0
 
         if live_mode:
-            minute = st.slider("Eltelt perc", 1, 89, 45)
+            minute = st.slider("minute", 1, 89, 45)
             raw_paste = st.text_area(
-                "Másold be az Eredmenyek.com statisztikáját:",
+                "paste eredmenyek.com stats:",
                 height=160,
-                placeholder="Ctrl+C -> Ctrl+V az Eredmenyek.com-ról..."
+                placeholder="Ctrl+C -> Ctrl+V from Eredmenyek.com... (tutorial in discord!!)"
             )
             parsed = parse_eredmenyek(raw_paste) if raw_paste else None
             c_g1, c_g2 = st.columns(2)
-            home_goals_now = c_g1.number_input("Hazai gólok most", 0, 15, home_goals_now)
-            away_goals_now = c_g2.number_input("Vendég gólok most", 0, 15, away_goals_now)
+            home_goals_now = c_g1.number_input("home goals now:", 0, 15, home_goals_now)
+            away_goals_now = c_g2.number_input("away goals now", 0, 15, away_goals_now)
             if parsed:
-                st.success("Eredmenyek.com adatok felismerve!")
+                st.success("Eredmenyek.com data read!")
                 st.json(parsed)
 
-        with st.expander("Finomhangolás / Bíró szorzó"):
-            ref_mult = st.slider("Bíró szigorúsága (1.0 = átlagos, 1.3 = nagyon szigorú)", 0.7, 1.5, 1.0, 0.05)
+        with st.expander("Fine-tuning / Referee Multiplier"):
+            ref_mult = st.slider("Referee strictness (1.0 = average, 1.3 = very strict)", 0.7, 1.5, 1.0, 0.05)
 
     with col2:
-        st.subheader("2. Szimuláció & Preview")
-        if st.button("🚀 1 000 000 Szimuláció Futtatása (Futball)", type="primary", use_container_width=True):
+        st.subheader("2. simulator & preview")
+        if st.button("🚀 1 000 000 simulation (footballlll)", type="primary", use_container_width=True):
             rng = np.random.default_rng()
 
             if not live_mode or minute == 0:
@@ -427,18 +425,18 @@ with tab_foci:
             sim_tot_y = now_y + rng.poisson(lam_y, sim_count)
 
             tips = [
-                ("Hazai győzelem (1)", float(np.mean(sim_hg > sim_ag) * 100)),
-                ("Döntetlen (X)", float(np.mean(sim_hg == sim_ag) * 100)),
-                ("Vendég győzelem (2)", float(np.mean(sim_hg < sim_ag) * 100)),
-                ("Hazai vagy Döntetlen (1X)", float(np.mean(sim_hg >= sim_ag) * 100)),
-                ("Vendég vagy Döntetlen (X2)", float(np.mean(sim_hg <= sim_ag) * 100)),
-                (f"Gólok {np.floor(np.mean(sim_tot_g)) + 0.5:.1f} FELETT",
+                ("home W (1)", float(np.mean(sim_hg > sim_ag) * 100)),
+                ("tie (X)", float(np.mean(sim_hg == sim_ag) * 100)),
+                ("away W (2)", float(np.mean(sim_hg < sim_ag) * 100)),
+                ("home or X (1X)", float(np.mean(sim_hg >= sim_ag) * 100)),
+                ("away or X (X2)", float(np.mean(sim_hg <= sim_ag) * 100)),
+                (f"goals {np.floor(np.mean(sim_tot_g)) + 0.5:.1f} OVERR",
                  float(np.mean(sim_tot_g > np.floor(np.mean(sim_tot_g)) + 0.5) * 100)),
-                (f"Gólok {np.floor(np.mean(sim_tot_g)) + 1.5:.1f} ALATT",
+                (f"goals {np.floor(np.mean(sim_tot_g)) + 1.5:.1f} UNDER",
                  float(np.mean(sim_tot_g < np.floor(np.mean(sim_tot_g)) + 1.5) * 100)),
-                (f"Szögletek {np.floor(np.mean(sim_tot_c)) - 0.5:.1f} FELETT",
+                (f"corners {np.floor(np.mean(sim_tot_c)) - 0.5:.1f} OVER",
                  float(np.mean(sim_tot_c > np.floor(np.mean(sim_tot_c)) - 0.5) * 100)),
-                (f"Sárga lapok {np.floor(np.mean(sim_tot_y)) - 0.5:.1f} FELETT",
+                (f"yellow cards {np.floor(np.mean(sim_tot_y)) - 0.5:.1f} OVER",
                  float(np.mean(sim_tot_y > np.floor(np.mean(sim_tot_y)) - 0.5) * 100)),
             ]
             tips.sort(key=lambda x: x[1], reverse=True)
@@ -459,10 +457,10 @@ with tab_foci:
         foci_vip_preview = ""
         if st.session_state.foci_result:
             res = st.session_state.foci_result
-            st.metric("Várható végeredmény", f"{res['avg_hg']:.2f} - {res['avg_ag']:.2f}")
+            st.metric("expected score", f"{res['avg_hg']:.2f} - {res['avg_ag']:.2f}")
             m1, m2 = st.columns(2)
-            m1.metric("Várható összes szöglet", f"{res['avg_c']:.1f}")
-            m2.metric("Várható sárga lapok", f"{res['avg_y']:.1f}")
+            m1.metric("expected corners", f"{res['avg_c']:.1f}")
+            m2.metric("expected yellows", f"{res['avg_y']:.1f}")
 
             ft = pick_free_tip(res["tips"])
             if ft:
@@ -470,35 +468,35 @@ with tab_foci:
                 foci_free_preview = format_free_msg(":soccer:", res["match_name"], res["mode_txt"], f_name, f_prob, f_odds)
             foci_vip_preview = format_vip_msg(":soccer:", res["match_name"], res["mode_txt"], res["tips"], res["sim_count"])
 
-            st.write("#### 👀 Előnézet (Free-bets):")
-            foci_free_preview = st.text_area("Free üzenet előnézet", value=foci_free_preview, height=130, key="foci_free_prev")
-            st.write("#### 👀 Előnézet (VIP-bets):")
-            foci_vip_preview = st.text_area("VIP üzenet előnézet", value=foci_vip_preview, height=175, key="foci_vip_prev")
+            st.write("####  freebet post preview:")
+            foci_free_preview = st.text_area("free post preview", value=foci_free_preview, height=130, key="foci_free_prev")
+            st.write("####  vipbet post preview:")
+            foci_vip_preview = st.text_area("free post preview", value=foci_vip_preview, height=175, key="foci_vip_prev")
 
         # Permanens Discord gombok
         b1, b2 = st.columns(2)
-        if b1.button("🆓 Küldés #free-bets", key="foci_free_btn", use_container_width=True):
+        if b1.button(" SEND #free-bets", key="foci_free_btn", use_container_width=True):
             if not foci_free_preview:
-                st.warning("Előbb futtass egy futball szimulációt!")
+                st.warning("you have to run a simulation first!!")
             else:
                 send_discord(free_webhook, foci_free_preview, label="free-bets")
 
-        if b2.button("👑 Küldés #vip-bets", key="foci_vip_btn", use_container_width=True):
+        if b2.button(" SEND #vip-bets", key="foci_vip_btn", use_container_width=True):
             if not foci_vip_preview:
-                st.warning("Előbb futtass egy futball szimulációt!")
+                st.warning("you have to run a simulation first!!!")
             else:
                 send_discord(vip_webhook, foci_vip_preview, label="vip-bets")
 
 # ================= NBA FÜL =================
 with tab_nba:
-    st.subheader("🏀 NBA Végeredmény, Hendikep & Pontszám Szimulátor")
+    st.subheader(" NBA expected score, handicap & score simulator ;-; :3 3")
     nba_matches = fetch_espn_scoreboard("basketball/nba")
 
     auto_nba = None
     default_h_proj, default_a_proj = 114.5, 111.0
     if nba_matches:
         nba_opts = [m["label"] + f" ({m['status']})" for m in nba_matches]
-        nba_idx = st.selectbox("Napi NBA meccsek (Auto Research):", range(len(nba_opts)), format_func=lambda i: nba_opts[i])
+        nba_idx = st.selectbox(" NBA matches (auto research):", range(len(nba_opts)), format_func=lambda i: nba_opts[i])
         auto_nba = nba_matches[nba_idx]
         hw, hl = auto_nba["home_rec"]
         aw, al = auto_nba["away_rec"]
@@ -506,21 +504,21 @@ with tab_nba:
         a_wp = (aw + 2) / (aw + al + 4)
         default_h_proj = round(113.0 + (h_wp - a_wp) * 14.0 + 1.5, 1)
         default_a_proj = round(113.0 + (a_wp - h_wp) * 14.0 - 1.0, 1)
-        st.info(f"Automatikus forma: **{auto_nba['home']}** `{hw}-{hl}` | **{auto_nba['away']}** `{aw}-{al}`")
+        st.info(f"automatic form: **{auto_nba['home']}** `{hw}-{hl}` | **{auto_nba['away']}** `{aw}-{al}`")
 
     nc1, nc2 = st.columns(2)
-    nba_home = nc1.text_input("Hazai csapat", value=auto_nba["home"] if auto_nba else "Lakers")
-    nba_away = nc2.text_input("Vendég csapat", value=auto_nba["away"] if auto_nba else "Celtics")
+    nba_home = nc1.text_input("home team", value=auto_nba["home"] if auto_nba else "Lakers")
+    nba_away = nc2.text_input("away team", value=auto_nba["away"] if auto_nba else "Celtics")
 
     col_a, col_b = st.columns(2)
-    home_proj = col_a.number_input("Hazai várható pont", 80.0, 145.0, float(default_h_proj), 0.5)
-    away_proj = col_b.number_input("Vendég várható pont", 80.0, 145.0, float(default_a_proj), 0.5)
-    std_dev = st.slider("Meccs szórás (NBA átlag ~11.5 pont)", 8.0, 16.0, 11.5, 0.5)
+    home_proj = col_a.number_input("home expected scores", 80.0, 145.0, float(default_h_proj), 0.5)
+    away_proj = col_b.number_input("away expected scores", 80.0, 145.0, float(default_a_proj), 0.5)
+    std_dev = st.slider("game spread / std dev (NBA avg ~11.5 pts)", 8.0, 16.0, 11.5, 0.5)
 
-    spread_line = st.number_input("Hendikep vonal (Hazai szempontból, pl. -4.5)", -25.0, 25.0, -3.5, 0.5)
-    total_line = st.number_input("Összpontszám vonal (Over/Under)", 180.0, 260.0, 224.5, 0.5)
+    spread_line = st.number_input("handicap line (home pov, e.g. -4.5)", -25.0, 25.0, -3.5, 0.5)
+    total_line = st.number_input("total points line (Over/Under)", 180.0, 260.0, 224.5, 0.5)
 
-    if st.button("🚀 1 000 000 NBA Szimuláció", type="primary"):
+    if st.button("🚀 1 000 000 NBA Simulationn", type="primary"):
         rng = np.random.default_rng()
         sim_diff = rng.normal(home_proj - away_proj, std_dev, sim_count)
         sim_total = rng.normal(home_proj + away_proj, std_dev * 1.35, sim_count)
@@ -533,12 +531,12 @@ with tab_nba:
         under_prob = 100.0 - over_prob
 
         nba_tips = [
-            (f"{nba_home} győzelem", home_win),
-            (f"{nba_away} győzelem", away_win),
-            (f"{nba_home} ({spread_line:+.1f}) hendikep", cover_spread),
-            (f"{nba_away} ({-spread_line:+.1f}) hendikep", away_spread),
-            (f"Összpontszám {total_line} FELETT", over_prob),
-            (f"Összpontszám {total_line} ALATT", under_prob),
+            (f"{nba_home} win", home_win),
+            (f"{nba_away} win", away_win),
+            (f"{nba_home} ({spread_line:+.1f}) handicap", cover_spread),
+            (f"{nba_away} ({-spread_line:+.1f}) handicap", away_spread),
+            (f"Total pts {total_line} OVERR", over_prob),
+            (f"Total pts {total_line} UNDER", under_prob),
         ]
         nba_tips.sort(key=lambda x: x[1], reverse=True)
 
@@ -558,36 +556,36 @@ with tab_nba:
             nba_free_preview = format_free_msg(":basketball:", res["match_name"], "Pre-match Auto Research", f_name, f_prob, f_odds)
         nba_vip_preview = format_vip_msg(":basketball:", res["match_name"], "Pre-match Auto Research", res["tips"], res["sim_count"])
 
-        st.write("#### 👀 Előnézet (Free-bets):")
-        nba_free_preview = st.text_area("NBA Free előnézet", value=nba_free_preview, height=130, key="nba_free_prev")
-        st.write("#### 👀 Előnézet (VIP-bets):")
-        nba_vip_preview = st.text_area("NBA VIP előnézet", value=nba_vip_preview, height=175, key="nba_vip_prev")
+        st.write("####  preview (Free-bets):")
+        nba_free_preview = st.text_area("NBA Free preview", value=nba_free_preview, height=130, key="nba_free_prev")
+        st.write("####  preview (VIP-bets):")
+        nba_vip_preview = st.text_area("NBA VIP preview", value=nba_vip_preview, height=175, key="nba_vip_prev")
 
     nb1, nb2 = st.columns(2)
-    if nb1.button("🆓 Küldés #free-bets", key="nba_free_btn", use_container_width=True):
+    if nb1.button(" send #free-bets", key="nba_free_btn", use_container_width=True):
         if not nba_free_preview:
-            st.warning("Előbb futtass egy NBA szimulációt!")
+            st.warning("you have to run a simulation first!")
         else:
             send_discord(free_webhook, nba_free_preview, label="free-bets")
 
-    if nb2.button("👑 Küldés #vip-bets", key="nba_vip_btn", use_container_width=True):
+    if nb2.button("send #vip-bets", key="nba_vip_btn", use_container_width=True):
         if not nba_vip_preview:
-            st.warning("Előbb futtass egy NBA szimulációt!")
+            st.warning("you have to run a simulation first!")
         else:
             send_discord(vip_webhook, nba_vip_preview, label="vip-bets")
 
 # ================= PARLAY KERESŐ FÜL =================
 with tab_parlay:
-    st.subheader("🎲 Automatikus Parlay (Kötés) Kereső")
-    st.caption("Megkeresi a legjobb kombinációt a megadott odds tartományban az aktuális Futball & NBA meccsek közül.")
+    st.subheader(" degen parlay finder")
+    st.caption("xd --------$$$$$$$$$$$$$$$$$$$$$$$$$$1~~-112-2$$$$$###########")
 
     pc1, pc2, pc3 = st.columns(3)
-    min_odds = pc1.number_input("Minimum össz-odds", 1.10, 50.0, 2.00, 0.10)
-    max_odds = pc2.number_input("Maximum össz-odds", 1.20, 100.0, 4.00, 0.10)
-    num_legs = pc3.slider("Hány leges (kötésű) parlay?", 2, 6, 3)
+    min_odds = pc1.number_input("minimum odds", 1.10, 50.0, 2.00, 0.10)
+    max_odds = pc2.number_input("maximum odds", 1.20, 100.0, 4.00, 0.10)
+    num_legs = pc3.slider("how many legs?", 2, 6, 3)
 
     selected_sports = st.multiselect(
-        "Milyen ligákból válogasson?",
+        "which leagues?",
         ["Premier League", "La Liga", "Bundesliga", "Serie A", "Bajnokok Ligája", "NBA"],
         default=["Premier League", "La Liga", "NBA"]
     )
@@ -601,7 +599,7 @@ with tab_parlay:
         "NBA": "basketball/nba",
     }
 
-    if st.button("🔍 Legjobb Parlay Keresése", type="primary", use_container_width=True):
+    if st.button(" find that parlay boy !", type="primary", use_container_width=True):
         rng = np.random.default_rng()
         pool = []
 
@@ -618,11 +616,11 @@ with tab_parlay:
                     sh = rng.poisson(lam_h, 50_000)
                     sa = rng.poisson(lam_a, 50_000)
                     candidates = [
-                        ("Hazai vagy Döntetlen (1X)", float(np.mean(sh >= sa) * 100)),
-                        ("Vendég vagy Döntetlen (X2)", float(np.mean(sh <= sa) * 100)),
-                        ("Hazai győzelem (1)", float(np.mean(sh > sa) * 100)),
-                        ("Gólok 1.5 FELETT", float(np.mean((sh + sa) > 1.5) * 100)),
-                        ("Gólok 3.5 ALATT", float(np.mean((sh + sa) < 3.5) * 100)),
+                        ("home or tie (1X)", float(np.mean(sh >= sa) * 100)),
+                        ("away or tie (X2)", float(np.mean(sh <= sa) * 100)),
+                        ("home win (1)", float(np.mean(sh > sa) * 100)),
+                        ("goals over 1.5", float(np.mean((sh + sa) > 1.5) * 100)),
+                        ("goals under 3.5", float(np.mean((sh + sa) < 3.5) * 100)),
                     ]
                     emoji = ":soccer:"
                 else:
@@ -630,8 +628,8 @@ with tab_parlay:
                     ap = 113.0 + (a_wp - h_wp) * 14.0 - 1.0
                     diff = rng.normal(hp - ap, 11.5, 50_000)
                     candidates = [
-                        (f"{m['home']} győzelem", float(np.mean(diff > 0) * 100)),
-                        (f"{m['away']} győzelem", float(np.mean(diff < 0) * 100)),
+                        (f"{m['home']} win", float(np.mean(diff > 0) * 100)),
+                        (f"{m['away']} win", float(np.mean(diff < 0) * 100)),
                     ]
                     emoji = ":basketball:"
 
@@ -648,7 +646,7 @@ with tab_parlay:
                     })
 
         if len(pool) < num_legs:
-            st.warning(f"Nincs elég aktív meccs ({len(pool)} db) egy {num_legs} leges parlay-hoz. Jelölj be több ligát!")
+            st.warning(f"not enough active matches for a  ({len(pool)} )  {num_legs} leg parlay. select more leagues!!")
             st.session_state.parlay_result = None
         else:
             # Kombinációk keresése a megadott odds sávban
@@ -667,7 +665,7 @@ with tab_parlay:
             if best_combo:
                 st.session_state.parlay_result = best_combo
             else:
-                st.warning("Nem találtam pontosan ilyen odds sávba eső kombinációt. Tágítsd a Min/Max odds értékeket!")
+                st.warning("no parlay in this odds :(. make the range bigger!!")
                 st.session_state.parlay_result = None
 
     parlay_preview = ""
@@ -679,23 +677,23 @@ with tab_parlay:
                 f"{leg['emoji']} {leg['match']} {leg['emoji']} | :dart: {leg['tip']} (~{leg['odds']:.2f}) :dart:"
             )
         p_lines.append(
-            f":bar_chart: Össz-esély: {total_prob:.1f}% | ~ Össz-odds: {total_odds:.2f} :bar_chart:"
+            f" ---.-. all-probability: {total_prob:.1f}% | ~ all-odds $$: {total_odds:.2f} :2222"
         )
         p_lines.append(BRAND_FOOTER)
         parlay_preview = "\n".join(p_lines)
 
-        st.write("#### 👀 Parlay Előnézet:")
-        parlay_preview = st.text_area("Parlay üzenet", value=parlay_preview, height=190, key="parlay_prev")
+        st.write("#### parlay preview:")
+        parlay_preview = st.text_area("parlay text", value=parlay_preview, height=190, key="parlay_prev")
 
     pb1, pb2 = st.columns(2)
-    if pb1.button("🆓 Parlay küldés #free-bets", key="parlay_free_btn", use_container_width=True):
+    if pb1.button("parlay send #free-bets", key="parlay_free_btn", use_container_width=True):
         if not parlay_preview:
-            st.warning("Előbb keress egy parlay-t!")
+            st.warning("you gotta make a parlay first")
         else:
             send_discord(free_webhook, parlay_preview, label="free-bets")
 
-    if pb2.button("👑 Parlay küldés #vip-bets", key="parlay_vip_btn", use_container_width=True):
+    if pb2.button("parlay send #vip-bets", key="parlay_vip_btn", use_container_width=True):
         if not parlay_preview:
-            st.warning("Előbb keress egy parlay-t!")
+            st.warning("you gotta make a parlay first!")
         else:
             send_discord(vip_webhook, parlay_preview, label="vip-bets")
