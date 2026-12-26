@@ -368,12 +368,13 @@ def send_discord(webhook_url, message, label=""):
         st.error(f"network error while sending discord rqeuest: {e}")
 
 
-tab_foci, tab_nba, tab_nfl, tab_parlay, tab_vip_scan = st.tabs([
+tab_foci, tab_nba, tab_nfl, tab_parlay, tab_vip_scan, tab_log = st.tabs([
     "⚽ ball' ⚽",
     "🏀 nigga ball:D 🏀",
     "🏈 nfl ball :D 🏈",
     "🎲 parlay finder ? i guess :c dont do ts bruuuh 🤦‍♂️🤦‍♂️",
-    "👑 VIP TOP PICKS (multi-match)"
+    "👑 VIP TOP PICKS (multi-match)",
+    "📒 napló"
 ])
 
 # ================= FUTBALL FÜL =================
@@ -1169,3 +1170,77 @@ with tab_vip_scan:
             st.warning("run the scan first!")
         else:
             send_discord(parlay_webhook, vip_scan_preview, label="parlay")
+
+# ================= TIPPNAPLÓ (CSV) =================
+with tab_log:
+    import os
+    import pandas as pd
+
+    LOG_FILE = "tippnaplo.csv"
+    COLS = ["datum", "meccs", "tipp", "odds", "tet", "eredmeny", "profit"]
+    RESULTS = ["függőben", "nyert", "vesztett", "visszajár"]
+
+    def add_profit(df):
+        win = df["tet"] * (df["odds"] - 1)
+        df["profit"] = np.select(
+            [df["eredmeny"] == "nyert", df["eredmeny"] == "vesztett"], [win, -df["tet"]], 0.0
+        ).round(2)
+        return df
+
+    def save_log(df):
+        add_profit(df)[COLS].to_csv(LOG_FILE, index=False)
+
+    log = pd.read_csv(LOG_FILE) if os.path.exists(LOG_FILE) else pd.DataFrame(columns=COLS)
+
+    st.subheader("📒 tippnapló")
+    lc1, lc2 = st.columns(2)
+    log_match = lc1.text_input("meccs", key="log_match")
+    log_tip = lc2.text_input("tipp", key="log_tip")
+    lc3, lc4, lc5 = st.columns(3)
+    log_odds = lc3.number_input("odds", 1.01, 1000.0, 1.80, 0.05, key="log_odds")
+    log_stake = lc4.number_input("tét (Ft)", 0, 1_000_000, 1000, 100, key="log_stake")
+    log_res = lc5.selectbox("eredmény", RESULTS, key="log_res")
+
+    if st.button("mentés a naplóba", type="primary", key="log_save"):
+        if not log_match or not log_tip:
+            st.warning("írd be a meccset és a tippet!")
+        else:
+            row = pd.DataFrame([{
+                "datum": pd.Timestamp.today().strftime("%Y-%m-%d"), "meccs": log_match,
+                "tipp": log_tip, "odds": log_odds, "tet": log_stake,
+                "eredmeny": log_res, "profit": 0.0,
+            }])
+            log = row if log.empty else pd.concat([log, row], ignore_index=True)
+            save_log(log)
+            st.success("elmentve!")
+
+    upload = st.file_uploader("korábbi napló visszatöltése (csv)", type="csv", key="log_up")
+    if upload and st.button("visszatöltés (felülírja a mostanit)", key="log_restore"):
+        restored = pd.read_csv(upload)
+        if set(COLS) <= set(restored.columns):
+            log = restored[COLS]
+            save_log(log)
+        else:
+            st.error("ez nem a napló CSV-je.")
+
+    if not log.empty:
+        st.caption("az eredményt itt utólag is átírhatod, utána nyomj a módosítások mentésére")
+        edited = st.data_editor(
+            log, hide_index=True, key="log_editor",
+            disabled=[c for c in COLS if c != "eredmeny"],
+            column_config={"eredmeny": st.column_config.SelectboxColumn(options=RESULTS, required=True)},
+        )
+        if st.button("módosítások mentése", key="log_update"):
+            save_log(edited)
+            st.rerun()
+
+        log = add_profit(log)
+        closed = log[log["eredmeny"].isin(["nyert", "vesztett"])]
+        profit, staked = closed["profit"].sum(), closed["tet"].sum()
+        m1, m2, m3 = st.columns(3)
+        m1.metric("profit (Ft)", f"{profit:+,.0f}")
+        m2.metric("ROI", f"{profit / staked * 100:+.1f}%" if staked else "-")
+        m3.metric("nyert / vesztett",
+                  f"{(closed['eredmeny'] == 'nyert').sum()} / {(closed['eredmeny'] == 'vesztett').sum()}")
+        st.download_button("napló letöltése (csv)", log.to_csv(index=False).encode("utf-8-sig"),
+                           "tippnaplo.csv", "text/csv", key="log_dl")
