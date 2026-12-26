@@ -4,8 +4,7 @@ import numpy as np
 import requests
 import itertools
 
-APP_NAME = " $$ I☆B☆M $$  " 
-BRAND_HEADER = "------ $ $ $InternetBettingMoney$ $ $ ------"
+APP_NAME = " $$ I☆B☆M $$  " BRAND_HEADER = "------ $ $ $InternetBettingMoney$ $ $ ------"
 BRAND_FOOTER = "-----------------------------------------------."
 
 DEFAULT_NFL_WEBHOOK = "https://discord.com/api/webhooks/1586180481077219462/9oqHxmcJaDLgULEjgspJI_A6OPXztxC0ynfU7K58M-ROgNyt-JjuufsLIrhO-GeI8qms"
