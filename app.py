@@ -155,7 +155,7 @@ if not st.session_state.authenticated:
 st.caption(f"{APP_NAME.strip()} $ $ $ ibm $ $ $")
 
 # Session state inicializálása
-for key in ["foci_result", "nba_result", "nfl_result", "parlay_result"]:
+for key in ["foci_result", "nba_result", "nfl_result", "parlay_result", "player_special_result"]:
     if key not in st.session_state:
         st.session_state[key] = None
 
@@ -477,9 +477,10 @@ with tab_foci:
             ]
             tips.sort(key=lambda x: x[1], reverse=True)
 
+            mode_txt = f"{minute}. perc" if live_mode else ""
             st.session_state.foci_result = {
                 "match_name": match_name,
-                "mode_txt": f"{minute}. perc" if live_mode else "",
+                "mode_txt": mode_txt,
                 "avg_hg": float(np.mean(sim_hg)),
                 "avg_ag": float(np.mean(sim_ag)),
                 "avg_c": float(np.mean(sim_tot_c)),
@@ -487,6 +488,11 @@ with tab_foci:
                 "tips": tips,
                 "sim_count": sim_count,
             }
+            ft = pick_free_tip(tips)
+            if ft:
+                f_name, f_prob, f_odds = ft
+                st.session_state["foci_free_prev"] = format_free_msg(":soccer:", match_name, mode_txt, f_name, f_prob, f_odds)
+            st.session_state["foci_vip_prev"] = format_vip_msg(":soccer:", match_name, mode_txt, tips, sim_count)
 
         # Előnézet (Preview) dobozok
         foci_free_preview = ""
@@ -498,16 +504,10 @@ with tab_foci:
             m1.metric("expected corners", f"{res['avg_c']:.1f}")
             m2.metric("expected yellows", f"{res['avg_y']:.1f}")
 
-            ft = pick_free_tip(res["tips"])
-            if ft:
-                f_name, f_prob, f_odds = ft
-                foci_free_preview = format_free_msg(":soccer:", res["match_name"], res["mode_txt"], f_name, f_prob, f_odds)
-            foci_vip_preview = format_vip_msg(":soccer:", res["match_name"], res["mode_txt"], res["tips"], res["sim_count"])
-
             st.write("####  freebet post preview:")
-            foci_free_preview = st.text_area("free post preview", value=foci_free_preview, height=130, key="foci_free_prev")
+            foci_free_preview = st.text_area("free post preview", height=130, key="foci_free_prev")
             st.write("####  vipbet post preview:")
-            foci_vip_preview = st.text_area("vip post preview", value=foci_vip_preview, height=175, key="foci_vip_prev")
+            foci_vip_preview = st.text_area("vip post preview", height=175, key="foci_vip_prev")
 
         # Permanens Discord gombok
         b1, b2 = st.columns(2)
@@ -522,6 +522,94 @@ with tab_foci:
                 st.warning("you have to run a simulation first!!!")
             else:
                 send_discord(vip_webhook, foci_vip_preview, label="vip-bets")
+
+    st.markdown("---")
+    st.subheader("🔥 player special (anytime goal / SOT)")
+
+    ps_c1, ps_c2, ps_c3 = st.columns([2, 1, 1])
+    ps_player = ps_c1.text_input(
+        "player name",
+        value="Lamine Yamal",
+        placeholder="e.g. Yamal, Mbappe, Haaland...",
+        help="type the player u wanna sim"
+    )
+    ps_side = ps_c2.selectbox(
+        "team",
+        ["home", "away"],
+        help="is the player on the home or away side?"
+    )
+    ps_market = ps_c3.selectbox(
+        "market",
+        ["anytime goal", "1+ shot on target", "2+ shots on target", "goal or assist"],
+        help="pick what u wanna bet on"
+    )
+
+    ps_s1, ps_s2 = st.columns([2, 2])
+    ps_share = ps_s1.slider(
+        "player share of team goals (%)",
+        10, 50, 28, 2,
+        help="how much of the team's attack goes through him (15% = mid, 25-30% = winger/yamal, 40%+ = main striker/haaland)"
+    )
+    ps_news = ps_s2.slider(
+        "news / form / weak def boost",
+        0.7, 1.6, 1.0, 0.05,
+        help="1.0 = normal. bump to 1.2-1.4 if he's on fire, just rested, or playing a trash defense"
+    )
+
+    if st.button("⚡ generate player special", key="ps_gen_btn", use_container_width=True):
+        if st.session_state.foci_result:
+            base_team_xg = st.session_state.foci_result["avg_hg"] if ps_side == "home" else st.session_state.foci_result["avg_ag"]
+            ps_match = st.session_state.foci_result["match_name"]
+        else:
+            base_team_xg = 1.65 if ps_side == "home" else 1.25
+            ps_match = match_name
+
+        lam_player_g = max(base_team_xg * (ps_share / 100.0) * ps_news, 0.08)
+
+        rng = np.random.default_rng()
+        if ps_market == "anytime goal":
+            sim_p = rng.poisson(lam_player_g, 200_000)
+            prob = float(np.mean(sim_p >= 1) * 100)
+        elif ps_market == "goal or assist":
+            sim_p = rng.poisson(lam_player_g * 1.45, 200_000)
+            prob = float(np.mean(sim_p >= 1) * 100)
+        elif ps_market == "1+ shot on target":
+            sim_p = rng.poisson(lam_player_g * 2.6, 200_000)
+            prob = float(np.mean(sim_p >= 1) * 100)
+        else:
+            sim_p = rng.poisson(lam_player_g * 2.6, 200_000)
+            prob = float(np.mean(sim_p >= 2) * 100)
+
+        prob = min(max(prob, 5.0), 95.0)
+        est_odds = 100.0 / prob
+
+        ps_msg = (
+            f"{BRAND_HEADER}\n"
+            f":fire: PLAYER SPECIAL | {ps_match} :fire:\n"
+            f":soccer: {ps_player} - {ps_market}\n"
+            f" $$$ Becsült esély: {prob:.1f}% | $$$ Becsült odds: \\~\\~\\~ {est_odds:.2f} \\~\\~\\~\n"
+            f"{BRAND_FOOTER}"
+        )
+        st.session_state.player_special_result = ps_msg
+        st.session_state["ps_prev"] = ps_msg
+
+    ps_preview = ""
+    if st.session_state.player_special_result:
+        st.write("#### player special preview:")
+        ps_preview = st.text_area("player special text", height=140, key="ps_prev")
+
+    ps_b1, ps_b2 = st.columns(2)
+    if ps_b1.button("send special #free-bets", key="ps_free_btn", use_container_width=True):
+        if not ps_preview:
+            st.warning("generate a player special first!")
+        else:
+            send_discord(free_webhook, ps_preview, label="free-bets")
+
+    if ps_b2.button("send special #vip-bets", key="ps_vip_btn", use_container_width=True):
+        if not ps_preview:
+            st.warning("generate a player special first!")
+        else:
+            send_discord(vip_webhook, ps_preview, label="vip-bets")
 
 # ================= NBA FÜL =================
 with tab_nba:
@@ -608,26 +696,25 @@ with tab_nba:
         ]
         nba_tips.sort(key=lambda x: x[1], reverse=True)
 
+        match_str = f"{nba_home} vs {nba_away}"
         st.session_state.nba_result = {
-            "match_name": f"{nba_home} vs {nba_away}",
+            "match_name": match_str,
             "tips": nba_tips,
             "sim_count": sim_count,
         }
+        ft = pick_free_tip(nba_tips)
+        if ft:
+            f_name, f_prob, f_odds = ft
+            st.session_state["nba_free_prev"] = format_free_msg(":basketball:", match_str, "", f_name, f_prob, f_odds)
+        st.session_state["nba_vip_prev"] = format_vip_msg(":basketball:", match_str, "", nba_tips, sim_count)
 
     nba_free_preview = ""
     nba_vip_preview = ""
     if st.session_state.nba_result:
-        res = st.session_state.nba_result
-        ft = pick_free_tip(res["tips"])
-        if ft:
-            f_name, f_prob, f_odds = ft
-            nba_free_preview = format_free_msg(":basketball:", res["match_name"], "", f_name, f_prob, f_odds)
-        nba_vip_preview = format_vip_msg(":basketball:", res["match_name"], "", res["tips"], res["sim_count"])
-
         st.write("####  preview (Free-bets):")
-        nba_free_preview = st.text_area("NBA Free preview", value=nba_free_preview, height=130, key="nba_free_prev")
+        nba_free_preview = st.text_area("NBA Free preview", height=130, key="nba_free_prev")
         st.write("####  preview (VIP-bets):")
-        nba_vip_preview = st.text_area("NBA VIP preview", value=nba_vip_preview, height=175, key="nba_vip_prev")
+        nba_vip_preview = st.text_area("NBA VIP preview", height=175, key="nba_vip_prev")
 
     nb1, nb2 = st.columns(2)
     if nb1.button(" send #free-bets", key="nba_free_btn", use_container_width=True):
@@ -727,26 +814,25 @@ with tab_nfl:
         ]
         nfl_tips.sort(key=lambda x: x[1], reverse=True)
 
+        nfl_match_str = f"{nfl_home} vs {nfl_away}"
         st.session_state.nfl_result = {
-            "match_name": f"{nfl_home} vs {nfl_away}",
+            "match_name": nfl_match_str,
             "tips": nfl_tips,
             "sim_count": sim_count,
         }
+        ft = pick_free_tip(nfl_tips)
+        if ft:
+            f_name, f_prob, f_odds = ft
+            st.session_state["nfl_free_prev"] = format_free_msg(":football:", nfl_match_str, "", f_name, f_prob, f_odds)
+        st.session_state["nfl_vip_prev"] = format_vip_msg(":football:", nfl_match_str, "", nfl_tips, sim_count)
 
     nfl_free_preview = ""
     nfl_vip_preview = ""
     if st.session_state.nfl_result:
-        res = st.session_state.nfl_result
-        ft = pick_free_tip(res["tips"])
-        if ft:
-            f_name, f_prob, f_odds = ft
-            nfl_free_preview = format_free_msg(":football:", res["match_name"], "", f_name, f_prob, f_odds)
-        nfl_vip_preview = format_vip_msg(":football:", res["match_name"], "", res["tips"], res["sim_count"])
-
         st.write("####  preview (Free-bets):")
-        nfl_free_preview = st.text_area("NFL Free preview", value=nfl_free_preview, height=130, key="nfl_free_prev")
+        nfl_free_preview = st.text_area("NFL Free preview", height=130, key="nfl_free_prev")
         st.write("####  preview (VIP-bets):")
-        nfl_vip_preview = st.text_area("NFL VIP preview", value=nfl_vip_preview, height=175, key="nfl_vip_prev")
+        nfl_vip_preview = st.text_area("NFL VIP preview", height=175, key="nfl_vip_prev")
 
     nfl_b1, nfl_b2 = st.columns(2)
     if nfl_b1.button(" send #free-bets", key="nfl_free_btn", use_container_width=True):
@@ -862,7 +948,6 @@ with tab_parlay:
             st.warning(f"not enough active matches for a  ({len(pool)} )  {num_legs} leg parlay. select more leagues!!")
             st.session_state.parlay_result = None
         else:
-            # Kombinációk keresése a megadott odds sávban
             best_combo = None
             best_combo_prob = -1.0
             for combo in itertools.combinations(pool[:16], num_legs):
@@ -877,26 +962,25 @@ with tab_parlay:
 
             if best_combo:
                 st.session_state.parlay_result = best_combo
+                combo, total_odds, total_prob = best_combo
+                p_lines = [BRAND_HEADER]
+                for leg in combo:
+                    p_lines.append(
+                        f"{leg['emoji']} {leg['match']} {leg['emoji']} | :dart: {leg['tip']} (~{leg['odds']:.2f}) :dart:"
+                    )
+                p_lines.append(
+                    f" ---.-. all-probability: {total_prob:.1f}% | ~ all-odds $$: {total_odds:.2f} :2222"
+                )
+                p_lines.append(BRAND_FOOTER)
+                st.session_state["parlay_prev"] = "\n".join(p_lines)
             else:
                 st.warning("no parlay in this odds :(. make the range bigger!!")
                 st.session_state.parlay_result = None
 
     parlay_preview = ""
     if st.session_state.parlay_result:
-        combo, total_odds, total_prob = st.session_state.parlay_result
-        p_lines = [BRAND_HEADER]
-        for leg in combo:
-            p_lines.append(
-                f"{leg['emoji']} {leg['match']} {leg['emoji']} | :dart: {leg['tip']} (~{leg['odds']:.2f}) :dart:"
-            )
-        p_lines.append(
-            f" ---.-. all-probability: {total_prob:.1f}% | ~ all-odds $$: {total_odds:.2f} :2222"
-        )
-        p_lines.append(BRAND_FOOTER)
-        parlay_preview = "\n".join(p_lines)
-
         st.write("#### parlay preview:")
-        parlay_preview = st.text_area("parlay text", value=parlay_preview, height=190, key="parlay_prev")
+        parlay_preview = st.text_area("parlay text", height=190, key="parlay_prev")
 
     pb1, pb2 = st.columns(2)
     if pb1.button("parlay send #free-bets", key="parlay_free_btn", use_container_width=True):
