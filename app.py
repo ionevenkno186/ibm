@@ -139,7 +139,20 @@ def get_secret(key, fallback=""):
 APP_PASSWORD = get_secret("APP_PASSWORD", "Lofasz123")
 
 if not st.session_state.authenticated:
-    st.markdown("### login fn :D $$x3") st.caption("$$$$$$$$$$$$$$$$$$$$$$$") col_l1, _ = st.columns([1, 2]) with col_l1: pwd_input = st.text_input("Jelszó", type="password", placeholder="password...") if st.button("login", type="primary", use_container_width=True): if pwd_input == APP_PASSWORD: st.session_state.authenticated = True st.rerun() else: st.error("wrong pw dummys :\vert{}!") st.stop()  st.caption(f"{APP_NAME.strip()} $ $ $ibm$ $ $")
+    st.markdown("### login fn :D $$x3")
+    st.caption("$$$$$$$$$$$$$$$$$$$$$$$")
+    col_l1, _ = st.columns([1, 2])
+    with col_l1:
+        pwd_input = st.text_input("Jelszó", type="password", placeholder="password...")
+        if st.button("login", type="primary", use_container_width=True):
+            if pwd_input == APP_PASSWORD:
+                st.session_state.authenticated = True
+                st.rerun()
+            else:
+                st.error("wrong pw dummys :|!")
+    st.stop()
+
+st.caption(f"{APP_NAME.strip()} $ $ $ibm$ $ $")
 
 # Session state inicializálása
 for key in [
@@ -277,7 +290,37 @@ def confidence_tag(prob):
     if prob >= 72:
         return "lock:"
     elif prob >= 60:
-        return " sOLID (stabil $$)" elif prob >= 50: return "⚡ DECENT (jo value)" else: return "degen"   def pick_free_tip(tips): """Kiválaszt egy tippet, aminek a becsült oddsa legközelebb van az 1.30–1.50 sávhoz.""" best = None best_dist = 999.0 for name, prob in tips: if prob <= 0: continue est_odds = 100.0 / prob dist = abs(est_odds - 1.40) if 1.25 <= est_odds <= 1.60: dist -= 1.0 if dist < best_dist: best_dist = dist best = (name, prob, est_odds) return best   def format_free_msg(sport_emoji, match_name, mode_txt, tip_name, prob, odds): mode_str = f" ({mode_txt})" if mode_txt else "" return ( f"{BRAND_HEADER}\n" f"{sport_emoji} {match_name}{mode_str} {sport_emoji}\n" f":dart: Tipp: {tip_name} :dart:\n" f" $$$ Becsült esély: {prob:.1f}\% \vert{} $$$ Becsült odds: {odds:.2f}\n"
+        return " sOLID (stabil $$)"
+    elif prob >= 50:
+        return "⚡ DECENT (jo value)"
+    else:
+        return "degen"
+
+
+def pick_free_tip(tips):
+    """Kiválaszt egy tippet, aminek a becsült oddsa legközelebb van az 1.30–1.50 sávhoz."""
+    best = None
+    best_dist = 999.0
+    for name, prob in tips:
+        if prob <= 0:
+            continue
+        est_odds = 100.0 / prob
+        dist = abs(est_odds - 1.40)
+        if 1.25 <= est_odds <= 1.60:
+            dist -= 1.0
+        if dist < best_dist:
+            best_dist = dist
+            best = (name, prob, est_odds)
+    return best
+
+
+def format_free_msg(sport_emoji, match_name, mode_txt, tip_name, prob, odds):
+    mode_str = f" ({mode_txt})" if mode_txt else ""
+    return (
+        f"{BRAND_HEADER}\n"
+        f"{sport_emoji} {match_name}{mode_str} {sport_emoji}\n"
+        f":dart: Tipp: {tip_name} :dart:\n"
+        f" $$$ Becsült esély: {prob:.1f}% | $$$ Becsült odds: {odds:.2f}\n"
         f" {confidence_tag(prob)}\n"
         f"{BRAND_FOOTER}"
     )
