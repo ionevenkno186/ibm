@@ -8,8 +8,6 @@ APP_NAME = " $$ I☆B☆M $$  "
 BRAND_HEADER = "------ $ $ $ InternetBettingMoney $ $ $ ------"
 BRAND_FOOTER = "-----------------------------------------------."
 
-
-DEFAULT_NFL_WEBHOOK = "https://discord.com/api/webhooks/1586180481077219462/9oqHxmcJaDLgULEjgspJI_A6OPXztxC0ynfU7K58M-ROgNyt-JjuufsLIrhO-GeI8qms"
 DEFAULT_VIP_WEBHOOK = "https://discord.com/api/webhooks/1586157783743733912/lrNl6D5QfQb4RLSu7m9mmGt4ASayWhdOyBZcQWRw2LMayKg4BfL_R9f0xS-59rOnGYpT"
 DEFAULT_FREE_WEBHOOK = "https://discord.com/api/webhooks/1586171632320512113/nAnFxuF-hM3BVdDEewoic5_4bn1fgo8fPOPe75FVkG8ZY1Qn4CXezKcwtLsQP3T6zj75"
 DEFAULT_PARLAY_WEBHOOK = "https://discord.com/api/webhooks/1586179096008855733/tjDUSlxGB4bNu_Spf0r1pP6SsBOjtSYdniS2vxE4bjiCWJ5GQXHSfdffID9R2FsM2wvP"
@@ -178,11 +176,6 @@ with st.sidebar:
         value=get_secret("PARLAY_WEBHOOK", DEFAULT_PARLAY_WEBHOOK),
         type="password",
     )
-    nfl_webhook = st.text_input(
-        "NFL Webhook URL",
-        value=get_secret("NFL_WEBHOOK", DEFAULT_NFL_WEBHOOK),
-        type="password",
-    )
     sim_count = st.select_slider(
         "simulation count",
         options=[100_000, 500_000, 1_000_000],
@@ -337,7 +330,7 @@ def send_discord(webhook_url, message, label=""):
 tab_foci, tab_nba, tab_nfl, tab_parlay = st.tabs([
     "⚽ ball' ⚽",
     "🏀 nigga ball:D 🏀",
-    "🏈 nfl ball :D 🏈",
+    "🏈 nfl (buta amerikaiak xd) :D 🏈",
     "🎲 parlay finder ? i guess :c dont do ts bruuuh 🤦‍♂️🤦‍♂️"
 ])
 
@@ -670,17 +663,6 @@ with tab_nfl:
         else:
             send_discord(free_webhook, nfl_free_preview, label="free-bets")
 
-    if nfl_b2.button("send #vip-bets", key="nfl_vip_btn", use_container_width=True):
-        if not nfl_vip_preview:
-            st.warning("you have to run a simulation first!")
-        else:
-            send_discord(vip_webhook, nfl_vip_preview, label="vip-bets")
-
-    if st.button("🏈 send #nfl", key="nfl_own_btn", use_container_width=True):
-        if not nfl_vip_preview:
-            st.warning("you have to run a simulation first!")
-        else:
-            send_discord(nfl_webhook, nfl_vip_preview, label="nfl")
     if nfl_b2.button("send #vip-bets", key="nfl_vip_btn", use_container_width=True):
         if not nfl_vip_preview:
             st.warning("you have to run a simulation first!")
