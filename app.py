@@ -8,6 +8,7 @@ APP_NAME = " $$ I☆B☆M $$  "
 BRAND_HEADER = "------ $ $ $ InternetBettingMoney $ $ $ ------"
 BRAND_FOOTER = "-----------------------------------------------."
 
+DEFAULT_NFL_WEBHOOK = "https://discord.com/api/webhooks/1586180481077219462/9oqHxmcJaDLgULEjgspJI_A6OPXztxC0ynfU7K58M-ROgNyt-JjuufsLIrhO-GeI8qms"
 DEFAULT_VIP_WEBHOOK = "https://discord.com/api/webhooks/1586157783743733912/lrNl6D5QfQb4RLSu7m9mmGt4ASayWhdOyBZcQWRw2LMayKg4BfL_R9f0xS-59rOnGYpT"
 DEFAULT_FREE_WEBHOOK = "https://discord.com/api/webhooks/1586171632320512113/nAnFxuF-hM3BVdDEewoic5_4bn1fgo8fPOPe75FVkG8ZY1Qn4CXezKcwtLsQP3T6zj75"
 DEFAULT_PARLAY_WEBHOOK = "https://discord.com/api/webhooks/1586179096008855733/tjDUSlxGB4bNu_Spf0r1pP6SsBOjtSYdniS2vxE4bjiCWJ5GQXHSfdffID9R2FsM2wvP"
@@ -158,28 +159,38 @@ for key in ["foci_result", "nba_result", "nfl_result", "parlay_result"]:
     if key not in st.session_state:
         st.session_state[key] = None
 
-# Oldalsáv - Külön VIP & Free Discord Webhook
+# Oldalsáv - Külön VIP, Free, Parlay & NFL Discord Webhook
 with st.sidebar:
     st.header("settings")
     vip_webhook = st.text_input(
         "VIP-BETS Webhook URL",
         value=get_secret("VIP_WEBHOOK", DEFAULT_VIP_WEBHOOK),
         type="password",
+        help="discord webhook url for #vip-bets channel"
     )
     free_webhook = st.text_input(
         "FREE-BETS Webhook URL",
         value=get_secret("FREE_WEBHOOK", DEFAULT_FREE_WEBHOOK),
         type="password",
+        help="discord webhook url for #free-bets channel"
     )
     parlay_webhook = st.text_input(
         "PARLAY Webhook URL",
         value=get_secret("PARLAY_WEBHOOK", DEFAULT_PARLAY_WEBHOOK),
         type="password",
+        help="discord webhook url for #parlay channel"
+    )
+    nfl_webhook = st.text_input(
+        "NFL Webhook URL",
+        value=get_secret("NFL_WEBHOOK", DEFAULT_NFL_WEBHOOK),
+        type="password",
+        help="discord webhook url for #nfl channel"
     )
     sim_count = st.select_slider(
         "simulation count",
         options=[100_000, 500_000, 1_000_000],
-        value=1_000_000
+        value=1_000_000,
+        help="how many times the bot sims the game. 1M = most accurate, 100k = faster if ur pc/phone lagging"
     )
     if st.button("logout", use_container_width=True):
         st.session_state.authenticated = False
@@ -330,7 +341,7 @@ def send_discord(webhook_url, message, label=""):
 tab_foci, tab_nba, tab_nfl, tab_parlay = st.tabs([
     "⚽ ball' ⚽",
     "🏀 nigga ball:D 🏀",
-    "🏈 nfl (buta amerikaiak xd) :D 🏈",
+    "🏈 nfl ball :D 🏈",
     "🎲 parlay finder ? i guess :c dont do ts bruuuh 🤦‍♂️🤦‍♂️"
 ])
 
@@ -347,13 +358,22 @@ with tab_foci:
             "Serie A": "soccer/ita.1",
             "Bajnokok Ligája": "soccer/uefa.champions",
         }
-        selected_league = st.selectbox("championship", list(league_map.keys()))
+        selected_league = st.selectbox(
+            "championship",
+            list(league_map.keys()),
+            help="pick a league to pull live & upcoming matches from espn"
+        )
         soccer_matches = fetch_espn_scoreboard(league_map[selected_league])
 
         auto_match = None
         if soccer_matches:
             options = [m["label"] + f" ({m['status']})" for m in soccer_matches]
-            chosen_idx = st.selectbox("choose a match from the list:", range(len(options)), format_func=lambda i: options[i])
+            chosen_idx = st.selectbox(
+                "choose a match from the list:",
+                range(len(options)),
+                format_func=lambda i: options[i],
+                help="auto loads team names, live score and win-loss record"
+            )
             auto_match = soccer_matches[chosen_idx]
             st.info(
                 f"**{auto_match['home']}** w-l: `{auto_match['home_rec'][0]}-{auto_match['home_rec'][1]}` | "
@@ -363,7 +383,10 @@ with tab_foci:
             st.caption("no active match in this league today, use it manually.")
 
         match_name = st.text_input("match name", value=auto_match["label"] if auto_match else "home vs away")
-        live_mode = st.toggle("live mode (Eredmenyek.com copy paste)")
+        live_mode = st.toggle(
+            "live mode (Eredmenyek.com copy paste)",
+            help="turn on if the game is live rn and u wanna paste stats from eredmenyek.com"
+        )
 
         minute = 0
         raw_paste = ""
@@ -372,11 +395,12 @@ with tab_foci:
         away_goals_now = auto_match["away_score"] if auto_match else 0
 
         if live_mode:
-            minute = st.slider("minute", 1, 89, 45)
+            minute = st.slider("minute", 1, 89, 45, help="current game minute so the bot knows how much time is left")
             raw_paste = st.text_area(
                 "paste eredmenyek.com stats:",
                 height=160,
-                placeholder="Ctrl+C -> Ctrl+V from Eredmenyek.com... (tutorial in discord!!)"
+                placeholder="Ctrl+C -> Ctrl+V from Eredmenyek.com... (tutorial in discord!!)",
+                help="copy the whole stats tab from eredmenyek.com and paste it here"
             )
             parsed = parse_eredmenyek(raw_paste) if raw_paste else None
             c_g1, c_g2 = st.columns(2)
@@ -387,7 +411,11 @@ with tab_foci:
                 st.json(parsed)
 
         with st.expander("Fine-tuning / Referee Multiplier"):
-            ref_mult = st.slider("Referee strictness (1.0 = average, 1.3 = very strict)", 0.7, 1.5, 1.0, 0.05)
+            ref_mult = st.slider(
+                "Referee strictness (1.0 = average, 1.3 = very strict)",
+                0.7, 1.5, 1.0, 0.05,
+                help="1.0 = chill ref, 1.3+ = dude hands out yellows like candy"
+            )
 
     with col2:
         st.subheader("2. simulator & preview")
@@ -504,7 +532,12 @@ with tab_nba:
     default_h_proj, default_a_proj = 114.5, 111.0
     if nba_matches:
         nba_opts = [m["label"] + f" ({m['status']})" for m in nba_matches]
-        nba_idx = st.selectbox(" NBA matches (auto research):", range(len(nba_opts)), format_func=lambda i: nba_opts[i])
+        nba_idx = st.selectbox(
+            " NBA matches (auto research):",
+            range(len(nba_opts)),
+            format_func=lambda i: nba_opts[i],
+            help="pulls today's nba games & w-l records from espn"
+        )
         auto_nba = nba_matches[nba_idx]
         hw, hl = auto_nba["home_rec"]
         aw, al = auto_nba["away_rec"]
@@ -519,12 +552,39 @@ with tab_nba:
     nba_away = nc2.text_input("away team", value=auto_nba["away"] if auto_nba else "Celtics")
 
     col_a, col_b = st.columns(2)
-    home_proj = col_a.number_input("home expected scores", 80.0, 145.0, float(default_h_proj), 0.5)
-    away_proj = col_b.number_input("away expected scores", 80.0, 145.0, float(default_a_proj), 0.5)
-    std_dev = st.slider("game spread / std dev (NBA avg ~11.5 pts)", 8.0, 16.0, 11.5, 0.5)
+    home_proj = col_a.number_input(
+        "home expected scores", 80.0, 145.0, float(default_h_proj), 0.5,
+        help="auto calc from w-l record + home court edge. change it if a star player is out"
+    )
+    away_proj = col_b.number_input(
+        "away expected scores", 80.0, 145.0, float(default_a_proj), 0.5,
+        help="auto calc from w-l record. tweak it if u know better bro"
+    )
 
-    spread_line = st.number_input("handicap line (home pov, e.g. -4.5)", -25.0, 25.0, -3.5, 0.5)
-    total_line = st.number_input("total points line (Over/Under)", 180.0, 260.0, 224.5, 0.5)
+    nba_sc1, nba_sc2 = st.columns([3, 1])
+    with nba_sc1:
+        nba_std_slider = st.slider(
+            "game spread / std dev (NBA avg ~11.5 pts)",
+            8.0, 16.0, 11.5, 0.5,
+            key="nba_std_slider",
+            help="how random the score diff is. low = tight game, 11.5 = normal nba, high = blowout or garbage time madness"
+        )
+    with nba_sc2:
+        std_dev = st.number_input(
+            "type exact",
+            8.0, 16.0, float(nba_std_slider), 0.5,
+            key="nba_std_input",
+            help="type the exact std dev number here if u hate sliders"
+        )
+
+    spread_line = st.number_input(
+        "handicap line (home pov, e.g. -4.5)", -25.0, 25.0, -3.5, 0.5,
+        help="bookie spread for the home team. -4.5 means home gotta win by 5+ pts"
+    )
+    total_line = st.number_input(
+        "total points line (Over/Under)", 180.0, 260.0, 224.5, 0.5,
+        help="combined points line from ur bookie. over hits if both teams score more than this"
+    )
 
     if st.button("🚀 1 000 000 NBA Simulationn", type="primary"):
         rng = np.random.default_rng()
@@ -591,7 +651,12 @@ with tab_nfl:
     default_nfl_h, default_nfl_a = 23.5, 20.5
     if nfl_matches:
         nfl_opts = [m["label"] + f" ({m['status']})" for m in nfl_matches]
-        nfl_idx = st.selectbox(" NFL matches (auto research):", range(len(nfl_opts)), format_func=lambda i: nfl_opts[i])
+        nfl_idx = st.selectbox(
+            " NFL matches (auto research):",
+            range(len(nfl_opts)),
+            format_func=lambda i: nfl_opts[i],
+            help="pulls current nfl games & w-l records from espn"
+        )
         auto_nfl = nfl_matches[nfl_idx]
         hw, hl = auto_nfl["home_rec"]
         aw, al = auto_nfl["away_rec"]
@@ -606,12 +671,39 @@ with tab_nfl:
     nfl_away = nfl_c2.text_input("away team (NFL)", value=auto_nfl["away"] if auto_nfl else "49ers")
 
     nfl_a, nfl_b = st.columns(2)
-    nfl_h_proj = nfl_a.number_input("home expected score", 7.0, 50.0, float(default_nfl_h), 0.5)
-    nfl_a_proj = nfl_b.number_input("away expected score", 7.0, 50.0, float(default_nfl_a), 0.5)
-    nfl_std = st.slider("game spread / std dev (NFL avg ~13.5 pts)", 8.0, 18.0, 13.5, 0.5)
+    nfl_h_proj = nfl_a.number_input(
+        "home expected score", 7.0, 50.0, float(default_nfl_h), 0.5,
+        help="auto calculated from w-l record + home field advantage. u can change it manually if u know better bro"
+    )
+    nfl_a_proj = nfl_b.number_input(
+        "away expected score", 7.0, 50.0, float(default_nfl_a), 0.5,
+        help="auto calculated from w-l record. tweak it if a star qb is injured or sum"
+    )
 
-    nfl_spread = st.number_input("handicap line (home pov, e.g. -3.5)", -25.0, 25.0, -2.5, 0.5)
-    nfl_total = st.number_input("total points line (Over/Under)", 25.0, 70.0, 44.5, 0.5)
+    sc1, sc2 = st.columns([3, 1])
+    with sc1:
+        nfl_std_slider = st.slider(
+            "game spread / std dev (NFL avg ~13.5 pts)",
+            8.0, 18.0, 13.5, 0.5,
+            key="nfl_std_slider",
+            help="how crazy/random the game is. low (8-10) = tight boring game, avg (13.5) = normal nfl, high (16+) = blowout or shootout chaos"
+        )
+    with sc2:
+        nfl_std = st.number_input(
+            "type exact",
+            8.0, 18.0, float(nfl_std_slider), 0.5,
+            key="nfl_std_input",
+            help="type the exact std dev number here if u hate sliders"
+        )
+
+    nfl_spread = st.number_input(
+        "handicap line (home pov, e.g. -3.5)", -25.0, 25.0, -2.5, 0.5,
+        help="the bookie spread for the home team. -3.5 means home gotta win by 4+ pts, +3.5 means they can lose by 3 and still cash"
+    )
+    nfl_total = st.number_input(
+        "total points line (Over/Under)", 25.0, 70.0, 44.5, 0.5,
+        help="combined points line from ur bookie. over hits if both teams score more than this together"
+    )
 
     if st.button("🚀 1 000 000 NFL Simulationn", type="primary"):
         rng = np.random.default_rng()
@@ -669,20 +761,36 @@ with tab_nfl:
         else:
             send_discord(vip_webhook, nfl_vip_preview, label="vip-bets")
 
+    if st.button("🏈 send #nfl", key="nfl_own_btn", use_container_width=True):
+        if not nfl_vip_preview:
+            st.warning("you have to run a simulation first!")
+        else:
+            send_discord(nfl_webhook, nfl_vip_preview, label="nfl")
+
 # ================= PARLAY KERESŐ FÜL =================
 with tab_parlay:
     st.subheader(" degen parlay finder")
     st.caption("xd --------$$$$$$$$$$$$$$$$$$$$$$$$$$1~~-112-2$$$$$###########")
 
     pc1, pc2, pc3 = st.columns(3)
-    min_odds = pc1.number_input("minimum odds", 1.10, 50.0, 2.00, 0.10)
-    max_odds = pc2.number_input("maximum odds", 1.20, 100.0, 4.00, 0.10)
-    num_legs = pc3.slider("how many legs?", 2, 6, 3)
+    min_odds = pc1.number_input(
+        "minimum odds", 1.10, 50.0, 2.00, 0.10,
+        help="lowest total odds u want for the parlay"
+    )
+    max_odds = pc2.number_input(
+        "maximum odds", 1.20, 100.0, 4.00, 0.10,
+        help="highest total odds u want. bigger range = way more combos found"
+    )
+    num_legs = pc3.slider(
+        "how many legs?", 2, 6, 3,
+        help="how many games u wanna stack together. more legs = bigger payout but higher chance to sell the slip"
+    )
 
     selected_sports = st.multiselect(
         "which leagues?",
         ["Premier League", "La Liga", "Bundesliga", "Serie A", "Bajnokok Ligája", "NBA", "NFL"],
-        default=["Premier League", "La Liga", "NBA"]
+        default=["Premier League", "La Liga", "NBA"],
+        help="pick which leagues the bot should grab games from"
     )
 
     sport_paths = {
