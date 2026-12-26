@@ -3,6 +3,10 @@ import streamlit.components.v1 as components
 import numpy as np
 import requests
 import itertools
+import datetime
+import os
+import re
+import pandas as pd
 
 APP_NAME = " $$ I☆B☆M $$  " 
 BRAND_HEADER = "------ $ $ $InternetBettingMoney$ $ $ ------"
@@ -354,6 +358,137 @@ def format_vip_msg(sport_emoji, match_name, mode_txt, tips, sim_n, style="Top 5 
     return "\n".join(lines)
 
 
+# ================= AUTOMATIKUS TIPPNAPLÓ =================
+LOG_FILE = "tippnaplo.csv"
+LOG_COLS = ["datum", "csatorna", "meccs", "tipp", "odds", "eredmeny"]
+
+
+def read_log():
+    if not os.path.exists(LOG_FILE):
+        return pd.DataFrame(columns=LOG_COLS)
+    return pd.read_csv(LOG_FILE, dtype={"eredmeny": str, "datum": str}).fillna({"eredmeny": ""})
+
+
+def parse_post(msg):
+    """(meccs, tipp, odds) hármasok a Discord üzenetből."""
+    lines = msg.splitlines()
+    legs = []
+    for line in lines:
+        m = re.match(r":\w+: (.+?) :\w+: \| :dart: (.+) \(~([\d.]+)\) :dart:", line)
+        if m:
+            legs.append(m.groups())
+    if legs:  # parlay: egy szelvény = egy sor
+        total = float(np.prod([float(o) for _, _, o in legs]))
+        return [(" && ".join(x[0] for x in legs), " && ".join(x[1] for x in legs), round(total, 2))]
+    picks = []
+    for line in lines:
+        m = re.match(r":\w+: \[.+?\] (.+?) -> :dart: (.+?) \| [\d.]+% \(~([\d.]+)\)", line)
+        if m:
+            picks.append((m[1], m[2], float(m[3])))
+    if picks or len(lines) < 3:
+        return picks
+    head = lines[1]
+    odds = re.search(r"odds: (?:~~~ )?([\d.]+)", msg)
+    if "PLAYER SPECIAL" in head and odds:
+        match = head.split("| ", 1)[1].rsplit(" :fire:", 1)[0]
+        return [(match, lines[2].split(" ", 1)[1], float(odds[1]))]
+    vip = re.match(r":\w+: .+? \| (.+?) \| [\d,]+ szim", head)
+    if vip:
+        match = re.sub(r" \(\d+\. perc\)$", "", vip[1])
+        rows = [re.match(r"(.+?) \| [\d.]+% \| ~~~ ([\d.]+) odds", x) for x in lines[2:]]
+        return [(match, r[1], float(r[2])) for r in rows if r]
+    free = re.match(r":\w+: (.+) :\w+:$", head)
+    tip = re.search(r"Tipp: (.+?) :dart:", msg)
+    if free and tip and odds:
+        return [(re.sub(r" \(\d+\. perc\)$", "", free[1]), tip[1], float(odds[1]))]
+    return []
+
+
+def record_post(msg, channel):
+    log = read_log()
+    today = datetime.date.today().isoformat()
+    seen = set(zip(log["datum"], log["meccs"], log["tipp"]))
+    rows = [dict(zip(LOG_COLS, [today, channel, m, t, o, ""]))
+            for m, t, o in parse_post(msg) if (today, m, t) not in seen]
+    if rows:
+        new = pd.DataFrame(rows)
+        (new if log.empty else pd.concat([log, new], ignore_index=True)).to_csv(LOG_FILE, index=False)
+
+
+def grade_tip(tip, home, away, hs, as_):
+    """W / L / V (visszajár), vagy "" ha végeredményből nem dönthető el."""
+    t = tip.lower()
+    wl = lambda ok: "W" if ok else "L"
+    if "(1x)" in t:
+        return wl(hs >= as_)
+    if "(x2)" in t:
+        return wl(as_ >= hs)
+    if t in ("home w (1)", "home win (1)"):
+        return wl(hs > as_)
+    if t == "away w (2)":
+        return wl(as_ > hs)
+    if t == "tie (x)":
+        return wl(hs == as_)
+    m = re.match(r"(?:goals|total pts) (?:(over|under) )?([\d.]+)(?: (overr?|under))?$", t)
+    if m:
+        total, line = hs + as_, float(m[2])
+        if total == line:
+            return "V"
+        return wl((total > line) == (m[1] or m[3]).startswith("over"))
+    for team, margin in ((home, hs - as_), (away, as_ - hs)):
+        h = re.match(re.escape(team.lower()) + r" \(([+-][\d.]+)\) handicap$", t)
+        if h:
+            d = margin + float(h[1])
+            return "V" if d == 0 else wl(d > 0)
+        if t == f"{team.lower()} win":
+            return "V" if margin == 0 else wl(margin > 0)
+    return ""
+
+
+@st.cache_data(ttl=600)
+def fetch_games(day):
+    """Meccsek a tipp napjától 10 napig, időrendben."""
+    start = datetime.date.fromisoformat(day)
+    span = f"{start:%Y%m%d}-{start + datetime.timedelta(days=10):%Y%m%d}"
+    games = []
+    for path in ["soccer/eng.1", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1",
+                 "soccer/uefa.champions", "basketball/nba", "football/nfl"]:
+        try:
+            data = requests.get(f"https://site.api.espn.com/apis/site/v2/sports/{path}/scoreboard",
+                                params={"dates": span, "limit": 500}, timeout=8).json()
+            for ev in data.get("events", []):
+                c = {x["homeAway"]: x for x in ev["competitions"][0]["competitors"]}
+                h, a = c["home"]["team"]["displayName"], c["away"]["team"]["displayName"]
+                games.append((ev["date"], f"{h} vs {a}", h, a, int(c["home"].get("score") or 0),
+                              int(c["away"].get("score") or 0), ev["status"]["type"]["completed"]))
+        except Exception:
+            continue
+    return sorted(games)
+
+
+def grade_log():
+    log = read_log()
+    done = 0
+    for i, row in log[log["eredmeny"] == ""].iterrows():
+        results = []
+        for match, tip in zip(row["meccs"].split(" && "), row["tipp"].split(" && ")):
+            g = next((g for g in fetch_games(row["datum"]) if g[1] == match), None)
+            results.append(grade_tip(tip, *g[2:6]) if g and g[6] else "")
+        if "L" in results:
+            res = "L"
+        elif all(r == "W" for r in results):
+            res = "W"
+        elif results == ["V"]:
+            res = "V"
+        else:
+            continue
+        log.loc[i, "eredmeny"] = res
+        done += 1
+    if done:
+        log.to_csv(LOG_FILE, index=False)
+    return done
+
+
 def send_discord(webhook_url, message, label=""):
     if not webhook_url:
         st.warning(f"Előbb add meg a(z) {label} Webhook URL-t a bal oldali menüben!")
@@ -362,6 +497,7 @@ def send_discord(webhook_url, message, label=""):
         r = requests.post(webhook_url, json={"content": message}, timeout=10)
         if r.status_code in [200, 204]:
             st.success(f"sucessfully sent to the {label} channel(s)!")
+            record_post(message, label)
         else:
             st.error(f"error sending: {r.status_code} – {r.text}")
     except Exception as e:
@@ -1171,76 +1307,33 @@ with tab_vip_scan:
         else:
             send_discord(parlay_webhook, vip_scan_preview, label="parlay")
 
-# ================= TIPPNAPLÓ (CSV) =================
+# ================= TIPPNAPLÓ FÜL =================
 with tab_log:
-    import os
-    import pandas as pd
-
-    LOG_FILE = "tippnaplo.csv"
-    COLS = ["datum", "meccs", "tipp", "odds", "tet", "eredmeny", "profit"]
-    RESULTS = ["függőben", "nyert", "vesztett", "visszajár"]
-
-    def add_profit(df):
-        win = df["tet"] * (df["odds"] - 1)
-        df["profit"] = np.select(
-            [df["eredmeny"] == "nyert", df["eredmeny"] == "vesztett"], [win, -df["tet"]], 0.0
-        ).round(2)
-        return df
-
-    def save_log(df):
-        add_profit(df)[COLS].to_csv(LOG_FILE, index=False)
-
-    log = pd.read_csv(LOG_FILE) if os.path.exists(LOG_FILE) else pd.DataFrame(columns=COLS)
-
-    st.subheader("📒 tippnapló")
-    lc1, lc2 = st.columns(2)
-    log_match = lc1.text_input("meccs", key="log_match")
-    log_tip = lc2.text_input("tipp", key="log_tip")
-    lc3, lc4, lc5 = st.columns(3)
-    log_odds = lc3.number_input("odds", 1.01, 1000.0, 1.80, 0.05, key="log_odds")
-    log_stake = lc4.number_input("tét (Ft)", 0, 1_000_000, 1000, 100, key="log_stake")
-    log_res = lc5.selectbox("eredmény", RESULTS, key="log_res")
-
-    if st.button("mentés a naplóba", type="primary", key="log_save"):
-        if not log_match or not log_tip:
-            st.warning("írd be a meccset és a tippet!")
-        else:
-            row = pd.DataFrame([{
-                "datum": pd.Timestamp.today().strftime("%Y-%m-%d"), "meccs": log_match,
-                "tipp": log_tip, "odds": log_odds, "tet": log_stake,
-                "eredmeny": log_res, "profit": 0.0,
-            }])
-            log = row if log.empty else pd.concat([log, row], ignore_index=True)
-            save_log(log)
-            st.success("elmentve!")
-
+    st.subheader("📒 elküldött tippek")
+    found = grade_log()
+    if found:
+        st.success(f"{found} tipp eredménye beírva.")
+    log = read_log()
     upload = st.file_uploader("korábbi napló visszatöltése (csv)", type="csv", key="log_up")
     if upload and st.button("visszatöltés (felülírja a mostanit)", key="log_restore"):
-        restored = pd.read_csv(upload)
-        if set(COLS) <= set(restored.columns):
-            log = restored[COLS]
-            save_log(log)
-        else:
-            st.error("ez nem a napló CSV-je.")
-
-    if not log.empty:
-        st.caption("az eredményt itt utólag is átírhatod, utána nyomj a módosítások mentésére")
+        pd.read_csv(upload)[LOG_COLS].to_csv(LOG_FILE, index=False)
+        st.rerun()
+    if log.empty:
+        st.info("még üres. amit elküldesz discordra, ide kerül magától.")
+    else:
         edited = st.data_editor(
-            log, hide_index=True, key="log_editor",
-            disabled=[c for c in COLS if c != "eredmeny"],
-            column_config={"eredmeny": st.column_config.SelectboxColumn(options=RESULTS, required=True)},
+            log, hide_index=True, key="log_editor", disabled=["datum", "csatorna", "meccs", "tipp"],
+            column_config={"eredmeny": st.column_config.SelectboxColumn(options=["", "W", "L", "V"])},
         )
         if st.button("módosítások mentése", key="log_update"):
-            save_log(edited)
+            edited.fillna({"eredmeny": ""}).to_csv(LOG_FILE, index=False)
             st.rerun()
-
-        log = add_profit(log)
-        closed = log[log["eredmeny"].isin(["nyert", "vesztett"])]
-        profit, staked = closed["profit"].sum(), closed["tet"].sum()
+        stake = st.number_input("tét tippenként (Ft)", 100, 1_000_000, 1000, 100, key="log_stake")
+        won, lost = log[log["eredmeny"] == "W"], log[log["eredmeny"] == "L"]
+        profit = stake * ((won["odds"] - 1).sum() - len(lost))
         m1, m2, m3 = st.columns(3)
-        m1.metric("profit (Ft)", f"{profit:+,.0f}")
-        m2.metric("ROI", f"{profit / staked * 100:+.1f}%" if staked else "-")
-        m3.metric("nyert / vesztett",
-                  f"{(closed['eredmeny'] == 'nyert').sum()} / {(closed['eredmeny'] == 'vesztett').sum()}")
+        m1.metric("W / L", f"{len(won)} / {len(lost)}")
+        m2.metric("profit (Ft)", f"{profit:+,.0f}")
+        m3.metric("még nyitott", int((log["eredmeny"] == "").sum()))
         st.download_button("napló letöltése (csv)", log.to_csv(index=False).encode("utf-8-sig"),
                            "tippnaplo.csv", "text/csv", key="log_dl")
