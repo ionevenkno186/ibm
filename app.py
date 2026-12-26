@@ -713,6 +713,152 @@ with tab_foci:
         if b2.button(" SEND #vip-bets", key="foci_vip_btn", use_container_width=True):
             send_discord(vip_webhook, foci_vip_preview, "vip-bets") if foci_vip_preview else st.warning("Előbb futtass szimulációt!")
 
+    # ================= PROFI VIP MULTI-MATCH VALUE SCANNER =================
+    st.markdown("---")
+    st.subheader("💎 VIP Multi-Match Value Scanner (Havi 10k Ft minőség)")
+    st.caption(
+        "Végigpásztázza a kiválasztott ligák összes meccsét, összeveti a modelledet a valódi irodai oddsokkal, "
+        "és csak a valódi +EV (Value) tippeket válogatja össze egyetlen profi VIP Discord-posztba, Kelly tétajánlással!"
+    )
+
+    vs_c1, vs_c2, vs_c3 = st.columns([2, 1, 1])
+    vip_leagues = vs_c1.multiselect(
+        "Ligák szkennelése:",
+        list(league_map.keys()),
+        default=["Premier League", "La Liga", "Bundesliga", "Serie A"],
+        key="vip_scan_leagues"
+    )
+    min_ev = vs_c2.number_input("Minimum EV (Edge)", 1.00, 1.50, 1.02, 0.01, help="1.02 = legalább +2% matematikai előny az irodával szemben")
+    max_vip_picks = vs_c3.slider("Max tipp a posztban", 2, 10, 5, key="vip_max_picks")
+
+    def calc_kelly_units(prob_pct, odds, fraction=0.25, max_u=3.0):
+        """Negyed-Kelly (0.25) alapú tétajánlás egységben (1u = alap tét)."""
+        p = prob_pct / 100.0
+        q = 1.0 - p
+        b = odds - 1.0
+        if b <= 0:
+            return 0.5
+        kelly = (b * p - q) / b
+        if kelly <= 0:
+            return 0.0
+        # Felskálázva 1-3 unit közé, biztonságos bankroll kezeléssel
+        units = kelly * fraction * 100.0 * 0.25
+        return round(min(max(units, 0.5), max_u), 1)
+
+    if st.button("🚀 VIP CSOMAG GENERÁLÁSA (Több meccs + Valódi Value)", type="primary", use_container_width=True):
+        if not odds_api_key:
+            st.error("A valódi Value Scannerhez add meg a **The Odds API Key**-t a bal oldali menüben!")
+        else:
+            vip_picks = []
+            prog = st.progress(0)
+            for l_idx, l_name in enumerate(vip_leagues):
+                e_path, o_key = league_map[l_name]
+                matches = fetch_espn_scoreboard(e_path)
+                o_data = fetch_real_odds(odds_api_key, o_key)
+                dc_m = None
+                if l_name in FOOTBALL_DATA_URLS:
+                    df_l = fetch_football_data(l_name)
+                    if not df_l.empty:
+                        dc_m = fit_dixon_coles(df_l)
+
+                for m in matches:
+                    if m["status"].lower() in ["ft", "full time", "final"]:
+                        continue
+                    r_odds = find_odds_for_match(o_data, m["home"], m["away"])
+                    if not r_odds or "draw" not in r_odds:
+                        continue
+
+                    # Várható gólok (Dixon-Coles ha megvan, egyébként Win-Rate)
+                    used_m = "WR"
+                    if dc_m:
+                        hk = next((t for t in dc_m["teams"] if t.lower()[:4] in m["home"].lower()), None)
+                        ak = next((t for t in dc_m["teams"] if t.lower()[:4] in m["away"].lower()), None)
+                        if hk and ak:
+                            lh = np.exp(dc_m["att"][hk] + dc_m["def"][ak] + dc_m["home_adv"])
+                            la = np.exp(dc_m["att"][ak] + dc_m["def"][hk])
+                            used_m = "DC"
+                        else:
+                            hw, hl = m["home_rec"]
+                            aw, al = m["away_rec"]
+                            hr, ar = (hw + 2) / (hw + hl + 4), (aw + 2) / (aw + al + 4)
+                            lh, la = max(1.15 + (hr - ar) * 1.4 + 0.25, 0.45), max(1.05 + (ar - hr) * 1.4, 0.35)
+                    else:
+                        hw, hl = m["home_rec"]
+                        aw, al = m["away_rec"]
+                        hr, ar = (hw + 2) / (hw + hl + 4), (aw + 2) / (aw + al + 4)
+                        lh, la = max(1.15 + (hr - ar) * 1.4 + 0.25, 0.45), max(1.05 + (ar - hr) * 1.4, 0.35)
+
+                    # Gyors analitikus Poisson mátrix (0-7 gól) a pontos 1X2 esélyekért
+                    mat = np.outer(poisson.pmf(np.arange(8), lh), poisson.pmf(np.arange(8), la))
+                    p_1 = float(np.sum(np.tril(mat, -1)) * 100)
+                    p_x = float(np.sum(np.diag(mat)) * 100)
+                    p_2 = float(np.sum(np.triu(mat, 1)) * 100)
+
+                    # No-Vig piaci esélyek
+                    fair_p = remove_vig([r_odds["home"], r_odds["draw"], r_odds["away"]])
+
+                    options = [
+                        ("Hazai (1)", p_1, r_odds["home"], fair_p[0] * 100),
+                        ("Döntetlen (X)", p_x, r_odds["draw"], fair_p[1] * 100),
+                        ("Vendég (2)", p_2, r_odds["away"], fair_p[2] * 100),
+                    ]
+                    # Meccsenként a legjobb +EV tippet nézzük
+                    best_opt = max(options, key=lambda x: (x[1] / 100.0) * x[2])
+                    opt_name, opt_prob, opt_odd, opt_novig = best_opt
+                    ev = (opt_prob / 100.0) * opt_odd
+
+                    if ev >= min_ev and 1.35 <= opt_odd <= 4.50:
+                        units = calc_kelly_units(opt_prob, opt_odd)
+                        edge_pct = (ev - 1.0) * 100.0
+                        vip_picks.append({
+                            "Liga": l_name,
+                            "Meccs": m["label"],
+                            "Tipp": opt_name,
+                            "Odds": round(opt_odd, 2),
+                            "Saját %": round(opt_prob, 1),
+                            "No-Vig %": round(opt_novig, 1),
+                            "Edge %": round(edge_pct, 1),
+                            "Tét (Unit)": units,
+                            "Modell": used_m,
+                        })
+                prog.progress((l_idx + 1) / max(len(vip_leagues), 1))
+
+            if not vip_picks:
+                st.warning(f"Jelenleg nincs olyan meccs, ami eléri a {min_ev:.2f}-s EV küszöböt. Próbáld 1.00-ra csökkenteni a Minimum EV-t!")
+                st.session_state["vip_pack_prev"] = ""
+            else:
+                vip_picks.sort(key=lambda x: x["Edge %"], reverse=True)
+                top_picks = vip_picks[:max_vip_picks]
+                st.session_state["vip_pack_df"] = pd.DataFrame(top_picks)
+
+                # Profi, fizetős VIP Discord üzenet formázása
+                msg_lines = [
+                    "💎 **I☆B☆M | VIP VALUE CSOMAG** 💎",
+                    f"📅 *{datetime.now().strftime('%Y-%m-%d')} | Valós Odds & EV Elemzés*",
+                    "━━━━━━━━━━━━━━━━━━━━━━",
+                ]
+                for idx, p in enumerate(top_picks, 1):
+                    msg_lines.append(
+                        f"**{idx}. [{p['Liga']}] {p['Meccs']}**\n"
+                        f"🎯 Tipp: **`{p['Tipp']}`** @ **`{p['Odds']:.2f}`** | Tét: **`{p['Tét (Unit)']}u`**\n"
+                        f"📊 Saját modell ({p['Modell']}): `{p['Saját %']:.1f}%` *(Piac No-Vig: `{p['No-Vig %']:.1f}%`)* | Edge: **`+{p['Edge %']:.1f}%`**"
+                    )
+                    msg_lines.append("┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄")
+                msg_lines.append("⚠️ *Csak +EV (matematikai előnyös) tippek. Kövesd a tétmenedzsmentet (1u = bankroll 1-2%-a).*")
+                st.session_state["vip_pack_prev"] = "\n".join(msg_lines)
+
+    if st.session_state.get("vip_pack_prev"):
+        st.write("#### 📋 Talált Value tippek:")
+        if "vip_pack_df" in st.session_state:
+            st.dataframe(st.session_state["vip_pack_df"], hide_index=True, use_container_width=True)
+        vip_pack_text = st.text_area("VIP Csomag Discord előnézet:", height=260, key="vip_pack_prev")
+        vc1, vc2 = st.columns(2)
+        if vc1.button("💎 KÜLDÉS #vip-bets (PROFI CSOMAG)", type="primary", use_container_width=True):
+            send_discord(vip_webhook, vip_pack_text, "vip-bets")
+        if vc2.button("💾 Összes tipp mentése a tippnaplóba", use_container_width=True):
+            for _, row in st.session_state["vip_pack_df"].iterrows():
+                log_new_bet("Foci-VIP", row["Meccs"], row["Tipp"], row["Saját %"], row["Odds"])
+
     # Player special (megmaradt változatlanul)
     st.markdown("---")
     st.subheader("🔥 player special (anytime goal / SOT)")
