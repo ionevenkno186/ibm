@@ -10,7 +10,7 @@ BRAND_FOOTER = "-----------------------------------------------."
 
 DEFAULT_VIP_WEBHOOK = "https://discord.com/api/webhooks/1586157783743733912/lrNl6D5QfQb4RLSu7m9mmGt4ASayWhdOyBZcQWRw2LMayKg4BfL_R9f0xS-59rOnGYpT"
 DEFAULT_FREE_WEBHOOK = "https://discord.com/api/webhooks/1586171632320512113/nAnFxuF-hM3BVdDEewoic5_4bn1fgo8fPOPe75FVkG8ZY1Qn4CXezKcwtLsQP3T6zj75"
-
+DEFAULT_PARLAY_WEBHOOK= "https://discord.com/api/webhooks/1586179096008855733/tjDUSlxGB4bNu_Spf0r1pP6SsBOjtSYdniS2vxE4bjiCWJ5GQXHSfdffID9R2FsM2wvP"
 st.set_page_config(page_title=APP_NAME.strip(), layout="wide")
 
 # Hullámzó böngészőfül (tab) cím
@@ -169,6 +169,11 @@ with st.sidebar:
     free_webhook = st.text_input(
         "FREE-BETS Webhook URL",
         value=get_secret("FREE_WEBHOOK", DEFAULT_FREE_WEBHOOK),
+        type="password",
+    )
+    parlay_webhook = st.text_input(
+        "PARLAY Webhook URL",
+        value=get_secret("PARLAY_WEBHOOK", DEFAULT_PARLAY_WEBHOOK),
         type="password",
     )
     sim_count = st.select_slider(
@@ -697,3 +702,9 @@ with tab_parlay:
             st.warning("you gotta make a parlay first!")
         else:
             send_discord(vip_webhook, parlay_preview, label="vip-bets")
+
+    if st.button("parlay send #parlay", key="parlay_own_btn", use_container_width=True):
+        if not parlay_preview:
+            st.warning("you gotta make a parlay first!")
+        else:
+            send_discord(parlay_webhook, parlay_preview, label="parlay")
