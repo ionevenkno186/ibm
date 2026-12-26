@@ -10,7 +10,7 @@ BRAND_FOOTER = "-----------------------------------------------."
 
 DEFAULT_VIP_WEBHOOK = "https://discord.com/api/webhooks/1586157783743733912/lrNl6D5QfQb4RLSu7m9mmGt4ASayWhdOyBZcQWRw2LMayKg4BfL_R9f0xS-59rOnGYpT"
 DEFAULT_FREE_WEBHOOK = "https://discord.com/api/webhooks/1586171632320512113/nAnFxuF-hM3BVdDEewoic5_4bn1fgo8fPOPe75FVkG8ZY1Qn4CXezKcwtLsQP3T6zj75"
-DEFAULT_PARLAY_WEBHOOK= "https://discord.com/api/webhooks/1586179096008855733/tjDUSlxGB4bNu_Spf0r1pP6SsBOjtSYdniS2vxE4bjiCWJ5GQXHSfdffID9R2FsM2wvP"
+DEFAULT_PARLAY_WEBHOOK = "https://discord.com/api/webhooks/1586179096008855733/tjDUSlxGB4bNu_Spf0r1pP6SsBOjtSYdniS2vxE4bjiCWJ5GQXHSfdffID9R2FsM2wvP"
 st.set_page_config(page_title=APP_NAME.strip(), layout="wide")
 
 # Hullámzó böngészőfül (tab) cím
@@ -154,7 +154,7 @@ if not st.session_state.authenticated:
 st.caption(f"{APP_NAME.strip()} $ $ $ ibm $ $ $")
 
 # Session state inicializálása
-for key in ["foci_result", "nba_result", "parlay_result"]:
+for key in ["foci_result", "nba_result", "nfl_result", "parlay_result"]:
     if key not in st.session_state:
         st.session_state[key] = None
 
@@ -227,7 +227,7 @@ def fetch_espn_scoreboard(sport_path):
                 "home_rec": (hw, hl),
                 "away_rec": (aw, al),
                 "status": ev.get("status", {}).get("type", {}).get("shortDetail", ""),
-                "sport": "nba" if "nba" in sport_path else "soccer",
+                "sport": "nba" if "nba" in sport_path else ("nfl" if "nfl" in sport_path else "soccer"),
             })
         return matches
     except Exception:
@@ -290,9 +290,10 @@ def pick_free_tip(tips):
 
 
 def format_free_msg(sport_emoji, match_name, mode_txt, tip_name, prob, odds):
+    mode_str = f" ({mode_txt})" if mode_txt else ""
     return (
         f"{BRAND_HEADER}\n"
-        f"{sport_emoji} {match_name} ({mode_txt}) {sport_emoji}\n"
+        f"{sport_emoji} {match_name}{mode_str} {sport_emoji}\n"
         f":dart: Tipp: {tip_name} :dart:\n"
         f" $$$ Becsült esély: {prob:.1f}% | $$$ Becsült odds: {odds:.2f}\n"
         f"{BRAND_FOOTER}"
@@ -300,9 +301,10 @@ def format_free_msg(sport_emoji, match_name, mode_txt, tip_name, prob, odds):
 
 
 def format_vip_msg(sport_emoji, match_name, mode_txt, tips, sim_n):
+    mode_str = f" ({mode_txt})" if mode_txt else ""
     lines = [
         BRAND_HEADER,
-        f"{sport_emoji} {match_name} ({mode_txt}) | {sim_n:,} szim. {sport_emoji}",
+        f"{sport_emoji} {match_name}{mode_str} | {sim_n:,} szim. {sport_emoji}",
     ]
     for name, prob in tips[:5]:
         odds = 100.0 / max(prob, 1.0)
@@ -325,9 +327,10 @@ def send_discord(webhook_url, message, label=""):
         st.error(f"network error while sending discord rqeuest: {e}")
 
 
-tab_foci, tab_nba, tab_parlay = st.tabs([
+tab_foci, tab_nba, tab_nfl, tab_parlay = st.tabs([
     "⚽ ball' ⚽",
     "🏀 nigga ball:D 🏀",
+    "🏈 nfl ball :D 🏈",
     "🎲 parlay finder ? i guess :c dont do ts bruuuh 🤦‍♂️🤦‍♂️"
 ])
 
@@ -476,7 +479,7 @@ with tab_foci:
             st.write("####  freebet post preview:")
             foci_free_preview = st.text_area("free post preview", value=foci_free_preview, height=130, key="foci_free_prev")
             st.write("####  vipbet post preview:")
-            foci_vip_preview = st.text_area("free post preview", value=foci_vip_preview, height=175, key="foci_vip_prev")
+            foci_vip_preview = st.text_area("vip post preview", value=foci_vip_preview, height=175, key="foci_vip_prev")
 
         # Permanens Discord gombok
         b1, b2 = st.columns(2)
@@ -579,6 +582,93 @@ with tab_nba:
         else:
             send_discord(vip_webhook, nba_vip_preview, label="vip-bets")
 
+# ================= NFL FÜL =================
+with tab_nfl:
+    st.subheader("🏈 NFL expected score, handicap & total pts simulator ;-; :3 3")
+    nfl_matches = fetch_espn_scoreboard("football/nfl")
+
+    auto_nfl = None
+    default_nfl_h, default_nfl_a = 23.5, 20.5
+    if nfl_matches:
+        nfl_opts = [m["label"] + f" ({m['status']})" for m in nfl_matches]
+        nfl_idx = st.selectbox(" NFL matches (auto research):", range(len(nfl_opts)), format_func=lambda i: nfl_opts[i])
+        auto_nfl = nfl_matches[nfl_idx]
+        hw, hl = auto_nfl["home_rec"]
+        aw, al = auto_nfl["away_rec"]
+        h_wp = (hw + 2) / (hw + hl + 4)
+        a_wp = (aw + 2) / (aw + al + 4)
+        default_nfl_h = round(22.5 + (h_wp - a_wp) * 10.0 + 1.5, 1)
+        default_nfl_a = round(22.5 + (a_wp - h_wp) * 10.0 - 1.0, 1)
+        st.info(f"automatic form: **{auto_nfl['home']}** `{hw}-{hl}` | **{auto_nfl['away']}** `{aw}-{al}`")
+
+    nfl_c1, nfl_c2 = st.columns(2)
+    nfl_home = nfl_c1.text_input("home team (NFL)", value=auto_nfl["home"] if auto_nfl else "Chiefs")
+    nfl_away = nfl_c2.text_input("away team (NFL)", value=auto_nfl["away"] if auto_nfl else "49ers")
+
+    nfl_a, nfl_b = st.columns(2)
+    nfl_h_proj = nfl_a.number_input("home expected score", 7.0, 50.0, float(default_nfl_h), 0.5)
+    nfl_a_proj = nfl_b.number_input("away expected score", 7.0, 50.0, float(default_nfl_a), 0.5)
+    nfl_std = st.slider("game spread / std dev (NFL avg ~13.5 pts)", 8.0, 18.0, 13.5, 0.5)
+
+    nfl_spread = st.number_input("handicap line (home pov, e.g. -3.5)", -25.0, 25.0, -2.5, 0.5)
+    nfl_total = st.number_input("total points line (Over/Under)", 25.0, 70.0, 44.5, 0.5)
+
+    if st.button("🚀 1 000 000 NFL Simulationn", type="primary"):
+        rng = np.random.default_rng()
+        sim_diff = rng.normal(nfl_h_proj - nfl_a_proj, nfl_std, sim_count)
+        sim_total = rng.normal(nfl_h_proj + nfl_a_proj, nfl_std * 1.15, sim_count)
+
+        home_win = float(np.mean(sim_diff > 0) * 100)
+        away_win = 100.0 - home_win
+        cover_spread = float(np.mean(sim_diff > -nfl_spread) * 100)
+        away_spread = 100.0 - cover_spread
+        over_prob = float(np.mean(sim_total > nfl_total) * 100)
+        under_prob = 100.0 - over_prob
+
+        nfl_tips = [
+            (f"{nfl_home} win", home_win),
+            (f"{nfl_away} win", away_win),
+            (f"{nfl_home} ({nfl_spread:+.1f}) handicap", cover_spread),
+            (f"{nfl_away} ({-nfl_spread:+.1f}) handicap", away_spread),
+            (f"Total pts {nfl_total} OVERR", over_prob),
+            (f"Total pts {nfl_total} UNDER", under_prob),
+        ]
+        nfl_tips.sort(key=lambda x: x[1], reverse=True)
+
+        st.session_state.nfl_result = {
+            "match_name": f"{nfl_home} vs {nfl_away}",
+            "tips": nfl_tips,
+            "sim_count": sim_count,
+        }
+
+    nfl_free_preview = ""
+    nfl_vip_preview = ""
+    if st.session_state.nfl_result:
+        res = st.session_state.nfl_result
+        ft = pick_free_tip(res["tips"])
+        if ft:
+            f_name, f_prob, f_odds = ft
+            nfl_free_preview = format_free_msg(":football:", res["match_name"], "", f_name, f_prob, f_odds)
+        nfl_vip_preview = format_vip_msg(":football:", res["match_name"], "", res["tips"], res["sim_count"])
+
+        st.write("####  preview (Free-bets):")
+        nfl_free_preview = st.text_area("NFL Free preview", value=nfl_free_preview, height=130, key="nfl_free_prev")
+        st.write("####  preview (VIP-bets):")
+        nfl_vip_preview = st.text_area("NFL VIP preview", value=nfl_vip_preview, height=175, key="nfl_vip_prev")
+
+    nfl_b1, nfl_b2 = st.columns(2)
+    if nfl_b1.button(" send #free-bets", key="nfl_free_btn", use_container_width=True):
+        if not nfl_free_preview:
+            st.warning("you have to run a simulation first!")
+        else:
+            send_discord(free_webhook, nfl_free_preview, label="free-bets")
+
+    if nfl_b2.button("send #vip-bets", key="nfl_vip_btn", use_container_width=True):
+        if not nfl_vip_preview:
+            st.warning("you have to run a simulation first!")
+        else:
+            send_discord(vip_webhook, nfl_vip_preview, label="vip-bets")
+
 # ================= PARLAY KERESŐ FÜL =================
 with tab_parlay:
     st.subheader(" degen parlay finder")
@@ -591,7 +681,7 @@ with tab_parlay:
 
     selected_sports = st.multiselect(
         "which leagues?",
-        ["Premier League", "La Liga", "Bundesliga", "Serie A", "Bajnokok Ligája", "NBA"],
+        ["Premier League", "La Liga", "Bundesliga", "Serie A", "Bajnokok Ligája", "NBA", "NFL"],
         default=["Premier League", "La Liga", "NBA"]
     )
 
@@ -602,6 +692,7 @@ with tab_parlay:
         "Serie A": "soccer/ita.1",
         "Bajnokok Ligája": "soccer/uefa.champions",
         "NBA": "basketball/nba",
+        "NFL": "football/nfl",
     }
 
     if st.button(" find that parlay boy !", type="primary", use_container_width=True):
@@ -628,6 +719,15 @@ with tab_parlay:
                         ("goals under 3.5", float(np.mean((sh + sa) < 3.5) * 100)),
                     ]
                     emoji = ":soccer:"
+                elif m["sport"] == "nfl":
+                    hp = 22.5 + (h_wp - a_wp) * 10.0 + 1.5
+                    ap = 22.5 + (a_wp - h_wp) * 10.0 - 1.0
+                    diff = rng.normal(hp - ap, 13.5, 50_000)
+                    candidates = [
+                        (f"{m['home']} win", float(np.mean(diff > 0) * 100)),
+                        (f"{m['away']} win", float(np.mean(diff < 0) * 100)),
+                    ]
+                    emoji = ":football:"
                 else:
                     hp = 113.0 + (h_wp - a_wp) * 14.0 + 1.5
                     ap = 113.0 + (a_wp - h_wp) * 14.0 - 1.0
