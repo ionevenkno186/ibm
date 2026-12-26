@@ -9,9 +9,9 @@ BRAND_HEADER = "------ $ $ $ InternetBettingMoney $ $ $ ------"
 BRAND_FOOTER = "-----------------------------------------------."
 
 DEFAULT_VIP_WEBHOOK = "https://discord.com/api/webhooks/1586157783743733912/lrNl6D5QfQb4RLSu7m9mmGt4ASayWhdOyBZcQWRw2LMayKg4BfL_R9f0xS-59rOnGYpT"
-DEFAULT_FREE_WEBHOOK = ""  # Ide másold be a #free-bets csatorna webhookját!
+DEFAULT_FREE_WEBHOOK = "https://discord.com/api/webhooks/1586171632320512113/nAnFxuF-hM3BVdDEewoic5_4bn1fgo8fPOPe75FVkG8ZY1Qn4CXezKcwtLsQP3T6zj75"
 
-st.set_page_config(page_title=APP_NAME.strip(), page_icon="📊", layout="wide")
+st.set_page_config(page_title=APP_NAME.strip(), layout="wide")
 
 # Hullámzó böngészőfül (tab) cím
 components.html(
@@ -301,7 +301,7 @@ def format_vip_msg(sport_emoji, match_name, mode_txt, tips, sim_n):
     ]
     for name, prob in tips[:5]:
         odds = 100.0 / max(prob, 1.0)
-        lines.append(f"{name} | {prob:.1f}% | ~~~ {odds:.2f} odds ~~~")
+        lines.append(f"{name} | {prob:.1f}% | \\~\\~\\~ {odds:.2f} odds \\~\\~\\~")
     lines.append(BRAND_FOOTER)
     return "\n".join(lines)
 
@@ -443,7 +443,7 @@ with tab_foci:
 
             st.session_state.foci_result = {
                 "match_name": match_name,
-                "mode_txt": f"{minute}. perc" if live_mode else "Pre-match Auto Research",
+                "mode_txt": f"{minute}. perc" if live_mode else "",
                 "avg_hg": float(np.mean(sim_hg)),
                 "avg_ag": float(np.mean(sim_ag)),
                 "avg_c": float(np.mean(sim_tot_c)),
@@ -553,8 +553,8 @@ with tab_nba:
         ft = pick_free_tip(res["tips"])
         if ft:
             f_name, f_prob, f_odds = ft
-            nba_free_preview = format_free_msg(":basketball:", res["match_name"], "Pre-match Auto Research", f_name, f_prob, f_odds)
-        nba_vip_preview = format_vip_msg(":basketball:", res["match_name"], "Pre-match Auto Research", res["tips"], res["sim_count"])
+            nba_free_preview = format_free_msg(":basketball:", res["match_name"], "", f_name, f_prob, f_odds)
+        nba_vip_preview = format_vip_msg(":basketball:", res["match_name"], "", res["tips"], res["sim_count"])
 
         st.write("####  preview (Free-bets):")
         nba_free_preview = st.text_area("NBA Free preview", value=nba_free_preview, height=130, key="nba_free_prev")
