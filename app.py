@@ -4,6 +4,13 @@ import numpy as np
 import requests
 import itertools
 
+from engine import (
+    ODDS_SPORT_MAP, fetch_real_odds, remove_vig,
+    calc_ev, best_bookie_odds, log_pick, load_log,
+    update_pick_status, export_stats_json
+)
+from models import dixon_coles_probs, elo_win_prob, brier_score
+
 APP_NAME = " $$ I☆B☆M $$  " BRAND_HEADER = "------ $ $ $InternetBettingMoney$ $ $ ------"
 BRAND_FOOTER = "-----------------------------------------------."
 
@@ -324,12 +331,14 @@ def send_discord(webhook_url, message, label=""):
         st.error(f"network error while sending discord rqeuest: {e}")
 
 
-tab_foci, tab_nba, tab_nfl, tab_parlay, tab_vip_scan = st.tabs([
+tab_foci, tab_nba, tab_nfl, tab_parlay, tab_vip_scan, tab_value, tab_log = st.tabs([
     "⚽ ball' ⚽",
     "🏀 nigga ball:D 🏀",
     "🏈 nfl ball :D 🏈",
-    "🎲 parlay finder ? i guess :c dont do ts bruuuh 🤦‍♂️🤦‍♂️",
-    "👑 VIP TOP PICKS (multi-match)"
+    "🎲 parlay finder",
+    "👑 VIP TOP PICKS",
+    "💎 NAPI 5 VALUE (REAL ODDS)",
+    "📒 TIPPNAPLÓ / W-L"
 ])
 
 # ================= FUTBALL FÜL =================
