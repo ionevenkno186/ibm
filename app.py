@@ -330,7 +330,7 @@ def send_discord(webhook_url, message, label=""):
 tab_foci, tab_nba, tab_nfl, tab_parlay = st.tabs([
     "⚽ ball' ⚽",
     "🏀 nigga ball:D 🏀",
-    "🏈 nfl ball :D 🏈",
+    "🏈 nfl (buta amerikaiak xd) :D 🏈",
     "🎲 parlay finder ? i guess :c dont do ts bruuuh 🤦‍♂️🤦‍♂️"
 ])
 
