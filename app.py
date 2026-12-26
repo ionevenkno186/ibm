@@ -4,8 +4,7 @@ import numpy as np
 import requests
 import itertools
 
-APP_NAME = " $$ I☆B☆M $$  "
-BRAND_HEADER = "------ $ $ $ InternetBettingMoney $ $ $ ------"
+APP_NAME = " $$ I☆B☆M $$  " BRAND_HEADER = "------ $ $ $InternetBettingMoney$ $ $ ------"
 BRAND_FOOTER = "-----------------------------------------------."
 
 DEFAULT_NFL_WEBHOOK = "https://discord.com/api/webhooks/1586180481077219462/9oqHxmcJaDLgULEjgspJI_A6OPXztxC0ynfU7K58M-ROgNyt-JjuufsLIrhO-GeI8qms"
@@ -139,23 +138,13 @@ def get_secret(key, fallback=""):
 APP_PASSWORD = get_secret("APP_PASSWORD", "Lofasz123")
 
 if not st.session_state.authenticated:
-    st.markdown("### login fn :D $$x3")
-    st.caption("$$$$$$$$$$$$$$$$$$$$$$$")
-    col_l1, _ = st.columns([1, 2])
-    with col_l1:
-        pwd_input = st.text_input("Jelszó", type="password", placeholder="password...")
-        if st.button("login", type="primary", use_container_width=True):
-            if pwd_input == APP_PASSWORD:
-                st.session_state.authenticated = True
-                st.rerun()
-            else:
-                st.error("wrong pw dummys :|!")
-    st.stop()
-
-st.caption(f"{APP_NAME.strip()} $ $ $ ibm $ $ $")
+    st.markdown("### login fn :D $$x3") st.caption("$$$$$$$$$$$$$$$$$$$$$$$") col_l1, _ = st.columns([1, 2]) with col_l1: pwd_input = st.text_input("Jelszó", type="password", placeholder="password...") if st.button("login", type="primary", use_container_width=True): if pwd_input == APP_PASSWORD: st.session_state.authenticated = True st.rerun() else: st.error("wrong pw dummys :\vert{}!") st.stop()  st.caption(f"{APP_NAME.strip()} $ $ $ibm$ $ $")
 
 # Session state inicializálása
-for key in ["foci_result", "nba_result", "nfl_result", "parlay_result", "player_special_result"]:
+for key in [
+    "foci_result", "nba_result", "nfl_result",
+    "parlay_result", "player_special_result", "vip_scanner_result"
+]:
     if key not in st.session_state:
         st.session_state[key] = None
 
@@ -283,43 +272,38 @@ def parse_eredmenyek(text):
     return stats
 
 
-def pick_free_tip(tips):
-    """Kiválaszt egy tippet, aminek a becsült oddsa legközelebb van az 1.30–1.50 sávhoz."""
-    best = None
-    best_dist = 999.0
-    for name, prob in tips:
-        if prob <= 0:
-            continue
-        est_odds = 100.0 / prob
-        dist = abs(est_odds - 1.40)
-        if 1.25 <= est_odds <= 1.60:
-            dist -= 1.0
-        if dist < best_dist:
-            best_dist = dist
-            best = (name, prob, est_odds)
-    return best
-
-
-def format_free_msg(sport_emoji, match_name, mode_txt, tip_name, prob, odds):
-    mode_str = f" ({mode_txt})" if mode_txt else ""
-    return (
-        f"{BRAND_HEADER}\n"
-        f"{sport_emoji} {match_name}{mode_str} {sport_emoji}\n"
-        f":dart: Tipp: {tip_name} :dart:\n"
-        f" $$$ Becsült esély: {prob:.1f}% | $$$ Becsült odds: {odds:.2f}\n"
+def confidence_tag(prob):
+    if prob >= 72:
+        return "lock:" elif prob >= 60: return " sOLID (stabil $$)" elif prob >= 50: return "⚡ DECENT (jo value)" else: return "degen"   def pick_free_tip(tips): """Kiválaszt egy tippet, aminek a becsült oddsa legközelebb van az 1.30–1.50 sávhoz.""" best = None best_dist = 999.0 for name, prob in tips: if prob <= 0: continue est_odds = 100.0 / prob dist = abs(est_odds - 1.40) if 1.25 <= est_odds <= 1.60: dist -= 1.0 if dist < best_dist: best_dist = dist best = (name, prob, est_odds) return best   def format_free_msg(sport_emoji, match_name, mode_txt, tip_name, prob, odds): mode_str = f" ({mode_txt})" if mode_txt else "" return ( f"{BRAND_HEADER}\n" f"{sport_emoji} {match_name}{mode_str} {sport_emoji}\n" f":dart: Tipp: {tip_name} :dart:\n" f" $$$ Becsült esély: {prob:.1f}\% \vert{} $$$ Becsült odds: {odds:.2f}\n"
+        f" {confidence_tag(prob)}\n"
         f"{BRAND_FOOTER}"
     )
 
 
-def format_vip_msg(sport_emoji, match_name, mode_txt, tips, sim_n):
+def format_vip_msg(sport_emoji, match_name, mode_txt, tips, sim_n, style="Top 5 Safe"):
     mode_str = f" ({mode_txt})" if mode_txt else ""
+    if style == "Value / High Odds":
+        chosen = [t for t in tips if (100.0 / max(t[1], 1.0)) >= 1.55]
+        if len(chosen) < 3:
+            chosen = sorted(tips, key=lambda x: x[1])[:5]
+        title_tag = "VALUE VIP"
+    elif style == "Mixed (All-in-One)":
+        chosen = tips[:3] + tips[-2:] if len(tips) >= 5 else tips
+        title_tag = "MIXED VIP"
+    elif style == "Full List (All Tips)":
+        chosen = tips
+        title_tag = "FULL VIP MENU"
+    else:
+        chosen = tips[:5]
+        title_tag = "TOP SAFE VIP"
+
     lines = [
         BRAND_HEADER,
-        f"{sport_emoji} {match_name}{mode_str} | {sim_n:,} szim. {sport_emoji}",
+        f"{sport_emoji} {title_tag} | {match_name}{mode_str} | {sim_n:,} szim. {sport_emoji}",
     ]
-    for name, prob in tips[:5]:
+    for name, prob in chosen:
         odds = 100.0 / max(prob, 1.0)
-        lines.append(f"{name} | {prob:.1f}% | \\~\\~\\~ {odds:.2f} odds \\~\\~\\~")
+        lines.append(f"{name} | {prob:.1f}% | ~~~ {odds:.2f} odds ~~~ | {confidence_tag(prob)}")
     lines.append(BRAND_FOOTER)
     return "\n".join(lines)
 
@@ -338,11 +322,12 @@ def send_discord(webhook_url, message, label=""):
         st.error(f"network error while sending discord rqeuest: {e}")
 
 
-tab_foci, tab_nba, tab_nfl, tab_parlay = st.tabs([
+tab_foci, tab_nba, tab_nfl, tab_parlay, tab_vip_scan = st.tabs([
     "⚽ ball' ⚽",
     "🏀 nigga ball:D 🏀",
     "🏈 nfl ball :D 🏈",
-    "🎲 parlay finder ? i guess :c dont do ts bruuuh 🤦‍♂️🤦‍♂️"
+    "🎲 parlay finder ? i guess :c dont do ts bruuuh 🤦‍♂️🤦‍♂️",
+    "👑 VIP TOP PICKS (multi-match)"
 ])
 
 # ================= FUTBALL FÜL =================
@@ -492,9 +477,7 @@ with tab_foci:
             if ft:
                 f_name, f_prob, f_odds = ft
                 st.session_state["foci_free_prev"] = format_free_msg(":soccer:", match_name, mode_txt, f_name, f_prob, f_odds)
-            st.session_state["foci_vip_prev"] = format_vip_msg(":soccer:", match_name, mode_txt, tips, sim_count)
 
-        # Előnézet (Preview) dobozok
         foci_free_preview = ""
         foci_vip_preview = ""
         if st.session_state.foci_result:
@@ -504,12 +487,20 @@ with tab_foci:
             m1.metric("expected corners", f"{res['avg_c']:.1f}")
             m2.metric("expected yellows", f"{res['avg_y']:.1f}")
 
-            st.write("####  freebet post preview:")
+            st.write("#### freebet post preview:")
             foci_free_preview = st.text_area("free post preview", height=130, key="foci_free_prev")
-            st.write("####  vipbet post preview:")
-            foci_vip_preview = st.text_area("vip post preview", height=175, key="foci_vip_prev")
 
-        # Permanens Discord gombok
+            vip_style_foci = st.selectbox(
+                "vip post style (foci):",
+                ["Top 5 Safe", "Mixed (All-in-One)", "Value / High Odds", "Full List (All Tips)"],
+                key="vip_style_foci"
+            )
+            vip_msg_foci = format_vip_msg(":soccer:", res["match_name"], res["mode_txt"], res["tips"], res["sim_count"], style=vip_style_foci)
+            st.session_state["foci_vip_prev"] = vip_msg_foci
+
+            st.write("#### vipbet post preview:")
+            foci_vip_preview = st.text_area("vip post preview", height=200, key="foci_vip_prev")
+
         b1, b2 = st.columns(2)
         if b1.button(" SEND #free-bets", key="foci_free_btn", use_container_width=True):
             if not foci_free_preview:
@@ -587,7 +578,8 @@ with tab_foci:
             f"{BRAND_HEADER}\n"
             f":fire: PLAYER SPECIAL | {ps_match} :fire:\n"
             f":soccer: {ps_player} - {ps_market}\n"
-            f" $$$ Becsült esély: {prob:.1f}% | $$$ Becsült odds: \\~\\~\\~ {est_odds:.2f} \\~\\~\\~\n"
+            f" $$$ Becsült esély: {prob:.1f}% | $$$ Becsült odds: ~~~ {est_odds:.2f} ~~~\n"
+            f" {confidence_tag(prob)}\n"
             f"{BRAND_FOOTER}"
         )
         st.session_state.player_special_result = ps_msg
@@ -596,7 +588,7 @@ with tab_foci:
     ps_preview = ""
     if st.session_state.player_special_result:
         st.write("#### player special preview:")
-        ps_preview = st.text_area("player special text", height=140, key="ps_prev")
+        ps_preview = st.text_area("player special text", height=150, key="ps_prev")
 
     ps_b1, ps_b2 = st.columns(2)
     if ps_b1.button("send special #free-bets", key="ps_free_btn", use_container_width=True):
@@ -706,15 +698,23 @@ with tab_nba:
         if ft:
             f_name, f_prob, f_odds = ft
             st.session_state["nba_free_prev"] = format_free_msg(":basketball:", match_str, "", f_name, f_prob, f_odds)
-        st.session_state["nba_vip_prev"] = format_vip_msg(":basketball:", match_str, "", nba_tips, sim_count)
 
     nba_free_preview = ""
     nba_vip_preview = ""
     if st.session_state.nba_result:
-        st.write("####  preview (Free-bets):")
+        res = st.session_state.nba_result
+        st.write("#### preview (Free-bets):")
         nba_free_preview = st.text_area("NBA Free preview", height=130, key="nba_free_prev")
-        st.write("####  preview (VIP-bets):")
-        nba_vip_preview = st.text_area("NBA VIP preview", height=175, key="nba_vip_prev")
+
+        vip_style_nba = st.selectbox(
+            "vip post style (NBA):",
+            ["Top 5 Safe", "Mixed (All-in-One)", "Value / High Odds", "Full List (All Tips)"],
+            key="vip_style_nba"
+        )
+        st.session_state["nba_vip_prev"] = format_vip_msg(":basketball:", res["match_name"], "", res["tips"], res["sim_count"], style=vip_style_nba)
+
+        st.write("#### preview (VIP-bets):")
+        nba_vip_preview = st.text_area("NBA VIP preview", height=200, key="nba_vip_prev")
 
     nb1, nb2 = st.columns(2)
     if nb1.button(" send #free-bets", key="nba_free_btn", use_container_width=True):
@@ -824,15 +824,23 @@ with tab_nfl:
         if ft:
             f_name, f_prob, f_odds = ft
             st.session_state["nfl_free_prev"] = format_free_msg(":football:", nfl_match_str, "", f_name, f_prob, f_odds)
-        st.session_state["nfl_vip_prev"] = format_vip_msg(":football:", nfl_match_str, "", nfl_tips, sim_count)
 
     nfl_free_preview = ""
     nfl_vip_preview = ""
     if st.session_state.nfl_result:
-        st.write("####  preview (Free-bets):")
+        res = st.session_state.nfl_result
+        st.write("#### preview (Free-bets):")
         nfl_free_preview = st.text_area("NFL Free preview", height=130, key="nfl_free_prev")
-        st.write("####  preview (VIP-bets):")
-        nfl_vip_preview = st.text_area("NFL VIP preview", height=175, key="nfl_vip_prev")
+
+        vip_style_nfl = st.selectbox(
+            "vip post style (NFL):",
+            ["Top 5 Safe", "Mixed (All-in-One)", "Value / High Odds", "Full List (All Tips)"],
+            key="vip_style_nfl"
+        )
+        st.session_state["nfl_vip_prev"] = format_vip_msg(":football:", res["match_name"], "", res["tips"], res["sim_count"], style=vip_style_nfl)
+
+        st.write("#### preview (VIP-bets):")
+        nfl_vip_preview = st.text_area("NFL VIP preview", height=200, key="nfl_vip_prev")
 
     nfl_b1, nfl_b2 = st.columns(2)
     if nfl_b1.button(" send #free-bets", key="nfl_free_btn", use_container_width=True):
@@ -932,7 +940,6 @@ with tab_parlay:
                     ]
                     emoji = ":basketball:"
 
-                # Meccsenként a legbiztosabb 1 tippet tesszük be a kalapba
                 candidates.sort(key=lambda x: x[1], reverse=True)
                 best_tip, best_prob = candidates[0]
                 if 20.0 <= best_prob <= 95.0:
@@ -971,6 +978,7 @@ with tab_parlay:
                 p_lines.append(
                     f" ---.-. all-probability: {total_prob:.1f}% | ~ all-odds $$: {total_odds:.2f} :2222"
                 )
+                p_lines.append(f" {confidence_tag(total_prob)}")
                 p_lines.append(BRAND_FOOTER)
                 st.session_state["parlay_prev"] = "\n".join(p_lines)
             else:
@@ -980,7 +988,7 @@ with tab_parlay:
     parlay_preview = ""
     if st.session_state.parlay_result:
         st.write("#### parlay preview:")
-        parlay_preview = st.text_area("parlay text", height=190, key="parlay_prev")
+        parlay_preview = st.text_area("parlay text", height=200, key="parlay_prev")
 
     pb1, pb2 = st.columns(2)
     if pb1.button("parlay send #free-bets", key="parlay_free_btn", use_container_width=True):
@@ -1000,3 +1008,118 @@ with tab_parlay:
             st.warning("you gotta make a parlay first!")
         else:
             send_discord(parlay_webhook, parlay_preview, label="parlay")
+
+# ================= VIP TOP PICKS (MULTI-MATCH SCANNER) =================
+with tab_vip_scan:
+    st.subheader("👑 VIP TOP PICKS – legstabilabb aktualis meccsek")
+    st.caption("atnezi az osszes kivalasztott ligat, megnezi melyikrol van a legtobb W-L adat + legnagyobb esely, es osszeallit egy fullos VIP postot $$$")
+
+    vc1, vc2 = st.columns(2)
+    vip_leagues = vc1.multiselect(
+        "leagues to scan:",
+        ["Premier League", "La Liga", "Bundesliga", "Serie A", "Bajnokok Ligája", "NBA", "NFL"],
+        default=["Premier League", "La Liga", "Bundesliga", "Serie A", "Bajnokok Ligája", "NBA", "NFL"],
+        key="vip_scan_leagues"
+    )
+    vip_top_n = vc2.slider("how many top picks in the post?", 3, 12, 6, key="vip_scan_n")
+
+    if st.button("👑 SCAN & BUILD VIP SLIP", type="primary", use_container_width=True):
+        rng = np.random.default_rng()
+        all_picks = []
+
+        for s_name in vip_leagues:
+            for m in fetch_espn_scoreboard(sport_paths[s_name]):
+                hw, hl = m["home_rec"]
+                aw, al = m["away_rec"]
+                games_info = (hw + hl) + (aw + al)  # minel tobb meccs, annal stabilabb adat
+                h_wp = (hw + 2) / (hw + hl + 4)
+                a_wp = (aw + 2) / (aw + al + 4)
+
+                if m["sport"] == "soccer":
+                    lam_h = max(1.15 + (h_wp - a_wp) * 1.4 + 0.25, 0.45)
+                    lam_a = max(1.05 + (a_wp - h_wp) * 1.4, 0.35)
+                    sh = rng.poisson(lam_h, 60_000)
+                    sa = rng.poisson(lam_a, 60_000)
+                    candidates = [
+                        ("home or tie (1X)", float(np.mean(sh >= sa) * 100)),
+                        ("away or tie (X2)", float(np.mean(sh <= sa) * 100)),
+                        ("home win (1)", float(np.mean(sh > sa) * 100)),
+                        ("goals over 1.5", float(np.mean((sh + sa) > 1.5) * 100)),
+                        ("goals under 3.5", float(np.mean((sh + sa) < 3.5) * 100)),
+                    ]
+                    emoji = ":soccer:"
+                elif m["sport"] == "nfl":
+                    hp = 22.5 + (h_wp - a_wp) * 10.0 + 1.5
+                    ap = 22.5 + (a_wp - h_wp) * 10.0 - 1.0
+                    diff = rng.normal(hp - ap, 13.5, 60_000)
+                    candidates = [
+                        (f"{m['home']} win", float(np.mean(diff > 0) * 100)),
+                        (f"{m['away']} win", float(np.mean(diff < 0) * 100)),
+                    ]
+                    emoji = ":football:"
+                else:
+                    hp = 113.0 + (h_wp - a_wp) * 14.0 + 1.5
+                    ap = 113.0 + (a_wp - h_wp) * 14.0 - 1.0
+                    diff = rng.normal(hp - ap, 11.5, 60_000)
+                    candidates = [
+                        (f"{m['home']} win", float(np.mean(diff > 0) * 100)),
+                        (f"{m['away']} win", float(np.mean(diff < 0) * 100)),
+                    ]
+                    emoji = ":basketball:"
+
+                candidates.sort(key=lambda x: x[1], reverse=True)
+                best_tip, best_prob = candidates[0]
+                # Stabilitasi pont: valoszinuseg + adatmennyiseg bonusz
+                stability_score = best_prob + min(games_info * 0.15, 10.0)
+                all_picks.append({
+                    "league": s_name,
+                    "match": m["label"],
+                    "tip": best_tip,
+                    "prob": best_prob,
+                    "odds": 100.0 / max(best_prob, 1.0),
+                    "emoji": emoji,
+                    "games_info": games_info,
+                    "score": stability_score,
+                })
+
+        if not all_picks:
+            st.warning("no active games found right now in the selected leagues :(")
+            st.session_state.vip_scanner_result = None
+        else:
+            all_picks.sort(key=lambda x: x["score"], reverse=True)
+            top_picks = all_picks[:vip_top_n]
+            lines = [
+                BRAND_HEADER,
+                f":crown: VIP MULTI-LEAGUE TOP {len(top_picks)} | MOST STABLE INFO :crown:",
+            ]
+            for p in top_picks:
+                lines.append(
+                    f"{p['emoji']} [{p['league']}] {p['match']} -> :dart: {p['tip']} | "
+                    f"{p['prob']:.1f}% (~{p['odds']:.2f}) | {confidence_tag(p['prob'])}"
+                )
+            lines.append(BRAND_FOOTER)
+            msg = "\n".join(lines)
+            st.session_state.vip_scanner_result = msg
+            st.session_state["vip_scan_prev"] = msg
+
+    vip_scan_preview = ""
+    if st.session_state.vip_scanner_result:
+        st.write("#### VIP Top Picks preview:")
+        vip_scan_preview = st.text_area("VIP scan text", height=260, key="vip_scan_prev")
+
+    vs1, vs2, vs3 = st.columns(3)
+    if vs1.button("send #vip-bets", key="vs_vip_btn", use_container_width=True):
+        if not vip_scan_preview:
+            st.warning("run the scan first!")
+        else:
+            send_discord(vip_webhook, vip_scan_preview, label="vip-bets")
+    if vs2.button("send #free-bets", key="vs_free_btn", use_container_width=True):
+        if not vip_scan_preview:
+            st.warning("run the scan first!")
+        else:
+            send_discord(free_webhook, vip_scan_preview, label="free-bets")
+    if vs3.button("send #parlay", key="vs_parlay_btn", use_container_width=True):
+        if not vip_scan_preview:
+            st.warning("run the scan first!")
+        else:
+            send_discord(parlay_webhook, vip_scan_preview, label="parlay")
